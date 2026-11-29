@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Distribusi BBM Fuel Truck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div>
+        <h1>Distribusi <span>BBM</span> · Fuel Truck</h1>
+        <p>Permintaan multi-unit per asisten/mandor · Database pilihan &amp; approval divisi · Rute fuel truck</p>
+      </div>
+      <span class="conn" id="conn">Menyambung…</span>
+    </div>
+    <nav class="tabs" aria-label="Menu">
+      <a href="#form" data-tab="form">Form Permintaan</a>
+      <a href="#rute" data-tab="rute">Rute &amp; Perintah Kerja</a>
+      <a href="#master" data-tab="master">Master &amp; Approval</a>
+      <a href="#armada" data-tab="armada">Database Fuel Truck</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="banner" id="banner" hidden></div>
+
+  <!-- TAB 1: FORM MULTI-UNIT -->
+  <section class="view" id="view-form">
+    <div class="split">
+      <form class="panel" id="reqForm" novalidate>
+        <h2>Form Permintaan Pendistribusian BBM</h2>
+        <p class="sub">Diisi per asisten atau mandor divisi. Tambahkan beberapa baris unit sekaligus agar tidak perlu input satu per satu.</p>
+
+        <fieldset>
+          <legend>1. Identitas Pemohon &amp; Approval Divisi</legend>
+          <div class="grid2">
+            <div class="field">
+              <label for="f-tanggal">Tanggal permintaan <span class="req">*</span></label>
+              <input type="date" id="f-tanggal" name="tanggal" required>
+            </div>
+            <div class="field">
+              <label for="f-divisi">Divisi <span class="req">*</span></label>
+              <select id="f-divisi" name="divisi" required>
+                <option value="">— pilih divisi —</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="f-asisten">Nama asisten / mandor <span class="req">*</span></label>
+              <select id="f-asisten" name="asisten" required>
+                <option value="">— pilih asisten / mandor —</option>
+              </select>
+              <small>Otomatis terfilter sesuai divisi yang dipilih</small>
+            </div>
+            <div class="field">
+              <label for="f-kontak">Nomor yang bisa dihubungi <span class="req">*</span></label>
+              <input id="f-kontak" name="kontak" type="tel" inputmode="tel" class="mono" placeholder="08xx xxxx xxxx" required>
+            </div>
+          </div>
+          <div class="approval-box" id="approvalInfo">
+            <span>Approver divisi: <b>—</b></span>
+            <span class="chip st-Pending">Status awal: Menunggu Approval</span>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>2. Shift &amp; Daftar Unit Diminta</legend>
+          <div class="field">
+            <span class="label" id="lbl-shift">Shift pengisian default <span class="req" style="color:var(--bad)">*</span></span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-shift" id="seg-shift"></div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="label">Unit yang diminta (<span id="unitCount">1</span> unit · Total <span id="totalLiter" class="mono">0 L</span>)</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn sm" id="btnAddRow">+ Tambah unit</button>
+              <button type="button" class="btn sm ghost" id="btnAdd3">+3 baris</button>
+            </div>
+          </div>
+
+          <div class="tablewrap">
+            <table class="unit-rows">
+              <thead>
+                <tr>
+                  <th style="width:125px">No. Unit *</th>
+                  <th style="width:140px">Operator *</th>
+                  <th style="width:95px">Liter *</th>
+                  <th style="width:95px">Lokasi *</th>
+                  <th style="width:120px">Block/Paddock *</th>
+                  <th style="width:105px">Jam *</th>
+                  <th>Catatan</th>
+                  <th style="width:42px"></th>
+                </tr>
+              </thead>
+              <tbody id="unitRowsBody"></tbody>
+            </table>
+          </div>
+        </fieldset>
+
+        <div class="actions">
+          <button class="btn primary" type="submit" id="btnSubmit">Kirim semua permintaan unit</button>
+          <button class="btn ghost" type="reset">Kosongkan</button>
+          <span class="note" id="formMsg" role="status"></span>
+        </div>
+      </form>
+
+      <div class="panel">
+        <h2>Permintaan Terbaru</h2>
+        <p class="sub">Menampilkan status approval divisi dan penjadwalan fuel truck.</p>
+        <ul class="recent" id="recent"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: RUTE & APPROVAL -->
+  <section class="view" id="view-rute" hidden>
+    <div class="panel">
+      <div class="toolbar">
+        <div class="field"><label for="r-date">Hari pendistribusian</label><input type="date" id="r-date"></div>
+        <div class="field"><span class="label" id="lbl-rshift">Shift</span><div class="seg" role="radiogroup" aria-labelledby="lbl-rshift" id="seg-rshift"></div></div>
+        <div style="flex:1"></div>
+        <button class="btn amber" id="btnAuto" type="button">Atur rute otomatis</button>
+      </div>
+      <p class="note" id="dateLabel" style="margin:10px 0 0"></p>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="panel">
+      <h2>Daftar Permintaan &amp; Approval</h2>
+      <p class="sub">Atur status approval per divisi dan jadwalkan fuel truck untuk permintaan yang sudah disetujui.</p>
+      <div id="unassigned"></div>
+    </div>
+
+    <div>
+      <div class="trucks" id="routeCards"></div>
+      <p class="idle" id="idleTrucks" style="margin-top:14px"></p>
+    </div>
+  </section>
+
+  <!-- TAB 3: DATABASE OPTION (DIVISI & ASISTEN) + APPROVAL PER DIVISI -->
+  <section class="view" id="view-master" hidden>
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div>
+        <h2>Database Option &amp; Approval per Divisi</h2>
+        <p class="sub" style="margin:0">Kelola pilihan Divisi, Approver per Divisi, serta daftar Asisten / Mandor.</p>
+      </div>
+      <button type="button" class="btn sm" id="btnSeedMaster">Isi contoh data awal</button>
+    </div>
+
+    <div class="split">
+      <!-- Approval per Divisi -->
+      <div class="panel">
+        <h2>Approval per Divisi</h2>
+        <p class="sub">Setiap divisi memiliki penanggung jawab approval permintaan BBM.</p>
+        <form id="approvalForm" style="display:grid;gap:10px;margin-bottom:16px">
+          <div class="grid2">
+            <div class="field">
+              <label for="ap-divisi">Nama divisi <span class="req">*</span></label>
+              <input id="ap-divisi" name="divisi" placeholder="cth. Divisi I" required>
+            </div>
+            <div class="field">
+              <label for="ap-nama">Nama approver <span class="req">*</span></label>
+              <input id="ap-nama" name="approverNama" placeholder="cth. Budi Santoso" required>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="ap-jabatan">Jabatan</label>
+              <input id="ap-jabatan" name="jabatan" placeholder="cth. Askep / Manager Divisi">
+            </div>
+            <div class="field">
+              <label for="ap-kontak">Nomor WA / HP approver</label>
+              <input id="ap-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="submit" class="btn primary sm">Simpan divisi &amp; approval</button>
+            <span class="note" id="apMsg"></span>
+          </div>
+        </form>
+        <div class="tablewrap" id="approvalTable"></div>
+      </div>
+
+      <!-- Pilihan Asisten / Mandor -->
+      <div class="panel">
+        <h2>Pilihan Asisten / Mandor</h2>
+        <p class="sub">Nama asisten/mandor yang dapat dipilih pada form permintaan.</p>
+        <form id="assistantForm" style="display:grid;gap:10px;margin-bottom:16px">
+          <div class="grid2">
+            <div class="field">
+              <label for="as-divisi">Divisi <span class="req">*</span></label>
+              <select id="as-divisi" name="divisi" required>
+                <option value="">— pilih divisi —</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="as-nama">Nama asisten / mandor <span class="req">*</span></label>
+              <input id="as-nama" name="nama" placeholder="cth. Andi Wijaya" required>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="as-role">Peran</label>
+              <select id="as-role" name="role">
+                <option>Asisten</option>
+                <option>Mandor</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="as-kontak">Nomor HP / WA <span class="req">*</span></label>
+              <input id="as-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx" required>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="submit" class="btn primary sm">Simpan asisten / mandor</button>
+            <span class="note" id="asMsg"></span>
+          </div>
+        </form>
+        <div class="tablewrap" id="assistantTable"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: DATABASE FUEL TRUCK -->
+  <section class="view" id="view-armada" hidden>
+    <div class="split">
+      <form class="panel" id="truckForm" novalidate>
+        <h2 id="truckFormTitle">Tambah Fuel Truck</h2>
+        <p class="sub">Data armada untuk pembagian rute dan perintah kerja.</p>
+        <fieldset>
+          <div class="grid2">
+            <div class="field"><label for="t-nomor">Nomor fuel truck <span class="req">*</span></label><input id="t-nomor" name="nomor" class="mono" placeholder="cth. FT-01" required></div>
+            <div class="field"><label for="t-plat">Nomor polisi / plat</label><input id="t-plat" name="plat" class="mono" placeholder="cth. KB 8123 XY"></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label for="t-driver">Nama driver <span class="req">*</span></label><input id="t-driver" name="driver" required></div>
+            <div class="field"><label for="t-hp">Nomor driver <span class="req">*</span></label><input id="t-hp" name="hp" type="tel" class="mono" placeholder="08xx xxxx xxxx" required></div>
+          </div>
+          <div class="grid3">
+            <div class="field"><label for="t-kap">Kapasitas tangki (L) <span class="req">*</span></label><input id="t-kap" name="kapasitas" type="number" min="1" class="mono" placeholder="5000" required></div>
+            <div class="field"><label for="t-area">Area utama</label><select id="t-area" name="area"><option value="">Semua lokasi</option></select></div>
+            <div class="field"><label for="t-status">Status</label><select id="t-status" name="status"><option>Aktif</option><option>Standby</option><option>Perbaikan</option></select></div>
+          </div>
+          <div class="field"><label for="t-catatan">Catatan</label><input id="t-catatan" name="catatan"></div>
+        </fieldset>
+        <div class="actions">
+          <button class="btn primary" type="submit" id="btnTruck">Simpan fuel truck</button>
+          <button class="btn ghost" type="button" id="btnTruckCancel" hidden>Batal edit</button>
+          <span class="note" id="truckMsg" role="status"></span>
+        </div>
+      </form>
+      <div class="panel">
+        <h2>Aturan Penjadwalan</h2>
+        <p class="sub">Truck berstatus <b>Aktif</b> dan <b>Standby</b> dipakai untuk pembagian rute otomatis berdasarkan kesesuaian area utama, urutan shift/jam/lokasi/block, dan sisa kapasitas tangki.</p>
+      </div>
+    </div>
+    <div class="tablewrap" id="truckTable"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

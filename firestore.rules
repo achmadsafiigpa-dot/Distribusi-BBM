@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Tahap pengujian tim internal (ubah ke request.auth != null jika sudah memakai Firebase Auth)
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
