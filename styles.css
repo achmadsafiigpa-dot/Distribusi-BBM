@@ -13,6 +13,9 @@
   --ok:#5CC48A; --ok-soft:#12301F; --warn:#E9B04F; --warn-soft:#37290F; --bad:#EE7D70; --bad-soft:#3A1A16; --info:#7DB4E8; --info-soft:#132A40;
   color-scheme:dark }}
 *{box-sizing:border-box}
+[hidden] {
+  display: none !important;
+}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:16px}
 header.top{background:var(--petrol);color:var(--on-petrol)}
