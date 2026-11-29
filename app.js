@@ -6,7 +6,7 @@ import { FIREBASE_CONFIG } from "./firebase-config.js";
 
 const app = initializeApp(FIREBASE_CONFIG);
 const db = getFirestore(app);
-
+const POWER_AUTOMATE_URL = "https://default35ed75962e7349299cb74f94d604fd.19.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/11/workflows/707295f4ec9248d5ad4023761c2d9ed8/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=WrmCSFw3K9PDLPIVBlQxqMcSxQ5nELeZlnmhNrrHa6U";
 const COL_REQ = "requests";
 const COL_TRUCKS = "trucks";
 const COL_APPROVALS = "master_approvals";
@@ -210,6 +210,45 @@ function makeKode(tgl, idx){
 
 reqForm.addEventListener("submit", async e => {
   e.preventDefault();
+  
+  const createdDocs = unitItems.map((u, idx) => {
+  const kode = makeKode(tanggal, idx);
+  const ref = doc(db, COL_REQ, kode);
+  const docData = {
+    kode,
+    batchId,
+    tanggal,
+    divisi,
+    asisten,
+    kontak,
+    shift,
+    ...u,
+    approvalStatus: "Menunggu Approval",
+    approverNama: ap ? ap.approverNama : "",
+    status: "Menunggu",
+    truckId: "",
+    urutan: 0,
+    createdAt
+  };
+  batch.set(ref, docData);
+  return { docId: kode, ...docData };
+});
+
+await batch.commit();
+
+if (POWER_AUTOMATE_URL && !POWER_AUTOMATE_URL.includes("https://default35ed75962e7349299cb74f94d604fd.19.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/11/workflows/707295f4ec9248d5ad4023761c2d9ed8/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=WrmCSFw3K9PDLPIVBlQxqMcSxQ5nELeZlnmhNrrHa6U")) {
+  for (const item of createdDocs) {
+    try {
+      await fetch(POWER_AUTOMATE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(item)
+      });
+    } catch (err) {
+      console.error("Gagal kirim ke Power Automate:", err);
+    }
+  }
+}
   const fd = new FormData(reqForm);
   const tanggal = String(fd.get("tanggal") || "").trim();
   const divisi = String(fd.get("divisi") || "").trim();
