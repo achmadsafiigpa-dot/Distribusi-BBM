@@ -396,12 +396,17 @@ function dayReqs(includeBatal){
     (includeBatal || r.status !== "Batal")
   );
 }
-const reqSort = (a,b) =>
-  sIdx(a.shift)-sIdx(b.shift) ||
-  String(a.jam).localeCompare(String(b.jam)) ||
-  String(a.lokasi).localeCompare(String(b.lokasi)) ||
-  String(a.block).localeCompare(String(b.block), "id", { numeric:true });
-const stopSort = (a,b) => sIdx(a.shift)-sIdx(b.shift) || (a.urutan||0)-(b.urutan||0) || String(a.jam).localeCompare(String(b.jam));
+function reqSort(a, b){
+  return sIdx(a.shift) - sIdx(b.shift) ||
+    String(a.jam).localeCompare(String(b.jam)) ||
+    String(a.lokasi).localeCompare(String(b.lokasi)) ||
+    String(a.block).localeCompare(String(b.block), "id", { numeric: true });
+}
+function stopSort(a, b){
+  return sIdx(a.shift) - sIdx(b.shift) ||
+    (a.urutan || 0) - (b.urutan || 0) ||
+    String(a.jam).localeCompare(String(b.jam));
+}
 const usable = t => t.status !== "Perbaikan";
 function loadOf(tid, shift){
   return requests.filter(r => r.tanggal===state.date && r.truckId===tid && r.status!=="Batal" && (!shift || r.shift===shift))
