@@ -64,6 +64,7 @@ const state = {
   date: today(),
   shift: "Semua",
   selectedReqIds: new Set(),
+  approvalSelectedIds: new Set(),
   lastShareLink: "",
   lastShareText: "",
   lastShareWaUrl: "",
@@ -407,32 +408,36 @@ function loadOf(tid, shift){
     .reduce((s,r) => s + Number(r.liter||0), 0);
 }
 
+function resolveApproverName(reqItem){
+  const activeAcc = getActiveApprover();
+  if(activeAcc && (activeAcc.nama || activeAcc.name)) return activeAcc.nama || activeAcc.name;
+  const ap = reqItem ? getApprovalByDivisi(reqItem.divisi) : null;
+  if(ap && ap.approverNama) return ap.approverNama;
+  if(reqItem && reqItem.approverNama) return reqItem.approverNama;
+  return "Approver Divisi";
+}
+
 async function setApproval(reqId, approvalStatus){
   const r = requests.find(x => x.id === reqId);
-  const ap = r ? getApprovalByDivisi(r.divisi) : null;
-  const activeAcc = getActiveApprover();
-  const actorName = (activeAcc && (activeAcc.nama || activeAcc.name)) || (ap && ap.approverNama) || "Approver";
-
+  const actorName = resolveApproverName(r);
   try {
     await updateDoc(doc(db, COL_REQ, reqId), {
       approvalStatus,
       approvedBy: actorName,
       approvalAt: new Date().toISOString()
     });
-    toast("Status approval diubah ke " + approvalStatus);
+    toast(`Status approval diubah ke ${approvalStatus} (${actorName})`);
   } catch(e){ toast("Gagal update approval: " + e.message); }
 }
 
 async function bulkSetApproval(reqIds, approvalStatus){
   if(!reqIds.length) return;
   const batch = writeBatch(db);
-  const activeAcc = getActiveApprover();
   const nowIso = new Date().toISOString();
 
   reqIds.forEach(id => {
     const r = requests.find(x => x.id === id);
-    const ap = r ? getApprovalByDivisi(r.divisi) : null;
-    const actorName = (activeAcc && (activeAcc.nama || activeAcc.name)) || (ap && ap.approverNama) || "Approver";
+    const actorName = resolveApproverName(r);
     batch.update(doc(db, COL_REQ, id), {
       approvalStatus,
       approvedBy: actorName,
@@ -444,7 +449,7 @@ async function bulkSetApproval(reqIds, approvalStatus){
     await batch.commit();
     toast(`${reqIds.length} item diupdate ke "${approvalStatus}"`);
   } catch(e){
-    toast("Gagal update massal: " + e.message);
+    toast("Gagal update batch approval: " + e.message);
   }
 }
 
@@ -718,7 +723,7 @@ function renderRoute(){
   window.__wo = Object.fromEntries(trucks.map(t => [t.id, () => workOrderText(t, live.filter(r => r.truckId === t.id).sort(stopSort))]));
 }
 
-/* ---------- Tampilan Khusus #approval (Hanya List yang Dimintakan Approval) ---------- */
+/* ---------- Tampilan Khusus #approval (Batch Approve, Pilih Item & Filter Divisi) ---------- */
 function getTargetedApprovalItems(){
   const { codesParam, batchParam, divParam } = parseHashRoute();
   if(codesParam.length){
@@ -729,7 +734,7 @@ function getTargetedApprovalItems(){
     return requests.filter(r => r.batchId === batchParam).sort(reqSort);
   }
   if(divParam){
-    return requests.filter(r => (r.divisi || "").toLowerCase() === divParam.toLowerCase() && (r.approvalStatus || "Menunggu Approval") === "Menunggu Approval").sort(reqSort);
+    return requests.filter(r => (r.divisi || "").toLowerCase() === divParam.toLowerCase()).sort(reqSort);
   }
   return requests.filter(r => (r.approvalStatus || "Menunggu Approval") === "Menunggu Approval").sort(reqSort);
 }
@@ -740,17 +745,20 @@ function renderApprovalView(){
 
   const { codesParam, batchParam, divParam } = parseHashRoute();
   const items = getTargetedApprovalItems();
+  const validIds = new Set(items.map(r => r.id));
+  state.approvalSelectedIds = new Set([...state.approvalSelectedIds].filter(id => validIds.has(id)));
+
   const activeAcc = getActiveApprover();
   const first = items[0] || {};
   const ap = first.divisi ? getApprovalByDivisi(first.divisi) : null;
   const totalLiter = items.reduce((s, r) => s + Number(r.liter || 0), 0);
+  const pickedIds = items.filter(r => state.approvalSelectedIds.has(r.id)).map(r => r.id);
+  const allItemIds = items.map(r => r.id);
 
   let modeLabel = "Semua item Menunggu Approval";
   if(codesParam.length) modeLabel = `Link Khusus (${codesParam.length} item terpilih)`;
   else if(batchParam) modeLabel = `Paket Batch: ${batchParam}`;
   else if(divParam) modeLabel = `Divisi: ${divParam}`;
-
-  const itemIds = items.map(r => r.id);
 
   view.innerHTML = `
     <div class="card" style="padding:16px">
@@ -760,15 +768,17 @@ function renderApprovalView(){
           <div class="muted">
             Mode: <b>${esc(modeLabel)}</b>
             ${first.divisi ? ` · Divisi: <b>${esc(first.divisi)}</b>` : ""}
-            ${ap ? ` · Approver: <b>${esc(ap.approverNama)}</b>` : ""}
+            ${ap ? ` · Approver Divisi: <b>${esc(ap.approverNama)}</b>` : ""}
           </div>
           <div class="muted" style="margin-top:2px">
             Akun aktif: <b>${esc((activeAcc && (activeAcc.nama || activeAcc.name)) || (ap && ap.approverNama) || "Mode Link Approver")}</b>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
-          <button type="button" class="btn primary sm" id="btnApproveAllList" data-ids="${esc(itemIds.join(","))}" ${!items.length?"disabled":""}>Setujui Semua di List (${items.length})</button>
-          <button type="button" class="btn sm ghost danger" id="btnRejectAllList" data-ids="${esc(itemIds.join(","))}" ${!items.length?"disabled":""}>Tolak Semua</button>
+          <button type="button" class="btn primary sm" id="btnApprovePicked" data-ids="${esc(pickedIds.join(","))}" ${!pickedIds.length?"disabled":""}>Setujui Terpilih (${pickedIds.length})</button>
+          <button type="button" class="btn sm ghost danger" id="btnRejectPicked" data-ids="${esc(pickedIds.join(","))}" ${!pickedIds.length?"disabled":""}>Tolak Terpilih (${pickedIds.length})</button>
+          <button type="button" class="btn primary sm" id="btnApproveAllList" data-ids="${esc(allItemIds.join(","))}" ${!allItemIds.length?"disabled":""}>Setujui Semua (${allItemIds.length})</button>
+          <button type="button" class="btn sm ghost danger" id="btnRejectAllList" data-ids="${esc(allItemIds.join(","))}" ${!allItemIds.length?"disabled":""}>Tolak Semua</button>
           <a class="btn sm ghost" href="#rute">Ke Rute &amp; Perintah Kerja</a>
         </div>
       </div>
@@ -781,18 +791,25 @@ function renderApprovalView(){
         ? `<div class="empty">Tidak ada item permintaan yang cocok dengan link/filter approval ini.</div>`
         : `<div class="tablewrap"><table>
             <thead><tr>
+              <th style="width:32px"><input type="checkbox" id="chkAllApprovalList" ${pickedIds.length === items.length && items.length > 0 ? "checked" : ""}></th>
               <th>Kode</th><th>Tanggal · Shift · Jam</th><th>Lokasi · Block</th><th>Unit &amp; Operator</th><th style="text-align:right">Liter</th><th>Asisten &amp; Divisi</th><th>Status Approval</th><th>Aksi</th>
             </tr></thead>
             <tbody>${items.map(r => {
               const st = r.approvalStatus || "Menunggu Approval";
               const chipCls = st === "Disetujui" ? "st-Approved" : (st === "Ditolak" ? "st-Ditolak" : "st-Pending");
+              const apDiv = getApprovalByDivisi(r.divisi);
+              const isPicked = state.approvalSelectedIds.has(r.id) ? "checked" : "";
               return `<tr>
+                <td><input type="checkbox" data-pick-ap="${esc(r.id)}" ${isPicked}></td>
                 <td class="mono">${esc(r.kode || r.id)}</td>
                 <td>${esc(fmtShort(r.tanggal))} · <b>${esc(r.shift)}</b> <span class="mono">${esc(r.jam)}</span></td>
                 <td><span class="loc">${esc(r.lokasi)}</span> <span class="mono">${esc(r.block)}</span></td>
                 <td class="mono"><b>${esc(r.unit)}</b><br><span class="muted">Op: ${esc(r.operator)}</span></td>
                 <td class="num">${esc(L(r.liter))}</td>
-                <td><b>${esc(r.asisten)}</b><br><span class="muted">${esc(r.divisi)}</span></td>
+                <td>
+                  <b>${esc(r.asisten)}</b><br>
+                  <span class="muted">${esc(r.divisi)}${apDiv ? ` · Approver: ${esc(apDiv.approverNama)}` : ""}</span>
+                </td>
                 <td>
                   <span class="chip ${chipCls}">${esc(st)}</span>
                   ${r.approvedBy ? `<div class="muted">Oleh: ${esc(r.approvedBy)}</div>` : ""}
@@ -822,6 +839,20 @@ document.addEventListener("change", async e => {
     if(e.target.checked) liveUn.forEach(r => state.selectedReqIds.add(r.id));
     else liveUn.forEach(r => state.selectedReqIds.delete(r.id));
     renderRoute();
+    return;
+  }
+  const pickAp = e.target.closest("[data-pick-ap]");
+  if(pickAp){
+    if(pickAp.checked) state.approvalSelectedIds.add(pickAp.dataset.pickAp);
+    else state.approvalSelectedIds.delete(pickAp.dataset.pickAp);
+    renderApprovalView();
+    return;
+  }
+  if(e.target && e.target.id === "chkAllApprovalList"){
+    const items = getTargetedApprovalItems();
+    if(e.target.checked) items.forEach(r => state.approvalSelectedIds.add(r.id));
+    else items.forEach(r => state.approvalSelectedIds.delete(r.id));
+    renderApprovalView();
     return;
   }
   const asSel = e.target.closest("[data-assign]");
@@ -862,10 +893,19 @@ document.addEventListener("click", async e => {
   else if(b.dataset.apBtn){
     await setApproval(b.dataset.apBtn, b.dataset.apVal);
   }
+  else if(b.id === "btnApprovePicked" || b.id === "btnRejectPicked"){
+    const ids = (b.dataset.ids || "").split(",").map(s => s.trim()).filter(Boolean);
+    const val = b.id === "btnApprovePicked" ? "Disetujui" : "Ditolak";
+    await bulkSetApproval(ids, val);
+    state.approvalSelectedIds.clear();
+    renderApprovalView();
+  }
   else if(b.id === "btnApproveAllList" || b.id === "btnRejectAllList"){
     const ids = (b.dataset.ids || "").split(",").map(s => s.trim()).filter(Boolean);
     const val = b.id === "btnApproveAllList" ? "Disetujui" : "Ditolak";
     await bulkSetApproval(ids, val);
+    state.approvalSelectedIds.clear();
+    renderApprovalView();
   }
   else if(b.dataset.unassign) assign(b.dataset.unassign, "");
   else if(b.dataset.done){
