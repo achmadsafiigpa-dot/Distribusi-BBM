@@ -8,6 +8,19 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <style>
+    .recent.compact{gap:6px}
+    .recent.compact li{padding:7px 10px;font-size:12px;line-height:1.35}
+    .recent.compact .r1{font-size:12.5px}
+    .recent.compact .r2{font-size:11px;margin-top:2px}
+    .recent.compact .chip{font-size:10px;padding:1px 6px}
+    .recent.compact .btn.sm{padding:2px 7px;font-size:11px}
+    .fuel-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+    .fuel-metric{border:1px solid var(--line,#cbd5e1);border-radius:8px;padding:6px 8px;background:#f8fafc}
+    .fuel-metric span{display:block;font-size:10.5px;color:var(--muted,#64748b)}
+    .fuel-metric b{font-family:'IBM Plex Mono',monospace;font-size:12.5px}
+    .fuel-metric.warn{border-color:#d97706;background:#fffbeb}
+  </style>
 </head>
 <body>
 <header class="top">
@@ -15,13 +28,17 @@
     <div class="brand">
       <div>
         <h1>Distribusi <span>BBM</span> · Fuel Truck</h1>
-        <p id="brandSub">Permintaan multi-unit per asisten/mandor · Database pilihan &amp; approval divisi · Rute fuel truck</p>
+        <p id="brandSub">Permintaan multi-unit per asisten/mandor · Approval divisi · Rute fuel truck &amp; log distribusi</p>
       </div>
-      <span class="conn" id="conn">Menyambung…</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="conn" id="conn">Menyambung…</span>
+        <button type="button" class="btn sm ghost" id="btnLogoutStaff" hidden>Keluar Akun</button>
+      </div>
     </div>
     <nav class="tabs" id="mainTabs" aria-label="Menu">
       <a href="#form" data-tab="form">Form Permintaan</a>
       <a href="#rute" data-tab="rute">Rute &amp; Perintah Kerja</a>
+      <a href="#analisa" data-tab="analisa">Database &amp; Analisa</a>
       <a href="#master" data-tab="master">Master &amp; Approval</a>
       <a href="#armada" data-tab="armada">Database Fuel Truck</a>
     </nav>
@@ -91,15 +108,16 @@
             <table class="unit-rows">
               <thead>
                 <tr>
-                  <th style="width:110px">No. Unit *</th>
+                  <th style="width:120px">No. Yonyou *</th>
+                  <th style="width:105px">No. Unit *</th>
                   <th style="width:130px">Jenis Unit *</th>
-                  <th style="width:130px">Operator *</th>
-                  <th style="width:85px">Liter *</th>
-                  <th style="width:85px">Lokasi *</th>
-                  <th style="width:110px">Block/Paddock *</th>
-                  <th style="width:95px">Jam *</th>
-                  <th>Keterangan / Catatan</th>
-                  <th style="width:40px"></th>
+                  <th style="width:120px">Operator *</th>
+                  <th style="width:82px">Liter *</th>
+                  <th style="width:80px">Lokasi *</th>
+                  <th style="width:100px">Block *</th>
+                  <th style="width:90px">Jam *</th>
+                  <th>Keterangan</th>
+                  <th style="width:36px"></th>
                 </tr>
               </thead>
               <tbody id="unitRowsBody"></tbody>
@@ -117,46 +135,88 @@
 
       <div class="panel">
         <h2>Permintaan Terbaru</h2>
-        <p class="sub">Menampilkan status approval divisi, penjadwalan fuel truck, dan cetak Bon Permintaan Solar (BPS).</p>
-        <ul class="recent" id="recent"></ul>
+        <p class="sub">Ringkasan status approval, rute, dan cetak BPS.</p>
+        <ul class="recent compact" id="recent"></ul>
       </div>
     </div>
   </section>
 
-  <!-- TAB 2: RUTE & APPROVAL -->
+  <!-- TAB 2: RUTE & PERINTAH KERJA (AKSES KORLAP DISTRIBUSI BBM) -->
   <section class="view" id="view-rute" hidden>
+    <div id="korlapGate"></div>
+    <div id="korlapWorkspace" hidden>
+      <div class="panel">
+        <div class="toolbar">
+          <div class="field"><label for="r-date">Hari pendistribusian</label><input type="date" id="r-date"></div>
+          <div class="field"><span class="label" id="lbl-rshift">Shift</span><div class="seg" role="radiogroup" aria-labelledby="lbl-rshift" id="seg-rshift"></div></div>
+          <div style="flex:1"></div>
+          <button class="btn amber" id="btnAuto" type="button">Atur rute otomatis</button>
+        </div>
+        <p class="note" id="dateLabel" style="margin:10px 0 0"></p>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div id="approvalShareBox"></div>
+
+      <div class="panel">
+        <h2>Daftar Permintaan &amp; Approval</h2>
+        <p class="sub">Pilih permintaan untuk kirim link &amp; rekap WA ke approver divisi, cetak BPS, batalkan dengan keterangan, atau jadwalkan fuel truck.</p>
+        <div id="unassigned"></div>
+      </div>
+
+      <div>
+        <div class="trucks" id="routeCards"></div>
+        <p class="idle" id="idleTrucks" style="margin-top:14px"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: DATABASE PENDISTRIBUSIAN & ANALISA -->
+  <section class="view" id="view-analisa" hidden>
     <div class="panel">
       <div class="toolbar">
-        <div class="field"><label for="r-date">Hari pendistribusian</label><input type="date" id="r-date"></div>
-        <div class="field"><span class="label" id="lbl-rshift">Shift</span><div class="seg" role="radiogroup" aria-labelledby="lbl-rshift" id="seg-rshift"></div></div>
+        <div class="field"><label for="an-from">Dari tanggal</label><input type="date" id="an-from"></div>
+        <div class="field"><label for="an-to">Sampai tanggal</label><input type="date" id="an-to"></div>
+        <div class="field">
+          <label for="an-truck">Fuel truck</label>
+          <select id="an-truck"><option value="">Semua Fuel Truck</option></select>
+        </div>
+        <div class="field">
+          <label for="an-div">Divisi</label>
+          <select id="an-div"><option value="">Semua Divisi</option></select>
+        </div>
         <div style="flex:1"></div>
-        <button class="btn amber" id="btnAuto" type="button">Atur rute otomatis</button>
+        <button type="button" class="btn sm" id="btnExportLogsCsv">Export CSV</button>
       </div>
-      <p class="note" id="dateLabel" style="margin:10px 0 0"></p>
     </div>
 
-    <div class="stats" id="stats"></div>
+    <div class="stats" id="analysisStats"></div>
 
-    <div id="approvalShareBox"></div>
-
-    <div class="panel">
-      <h2>Daftar Permintaan &amp; Approval</h2>
-      <p class="sub">Pilih permintaan untuk kirim link &amp; rekap WA ke approver divisi, cetak BPS, atau jadwalkan fuel truck.</p>
-      <div id="unassigned"></div>
+    <div class="split">
+      <div class="panel">
+        <h2>Analisa per Fuel Truck</h2>
+        <div class="tablewrap" id="analysisByTruck"></div>
+      </div>
+      <div class="panel">
+        <h2>Analisa per Divisi</h2>
+        <div class="tablewrap" id="analysisByDiv"></div>
+      </div>
     </div>
 
-    <div>
-      <div class="trucks" id="routeCards"></div>
-      <p class="idle" id="idleTrucks" style="margin-top:14px"></p>
+    <div class="panel" style="margin-top:14px">
+      <h2>Database Log Pendistribusian Selesai</h2>
+      <p class="sub">Tercatat otomatis setiap pendistribusian unit diupdate menjadi <b>Selesai</b>.</p>
+      <div class="tablewrap" id="distributionLogTable"></div>
     </div>
   </section>
 
-  <!-- TAB 3: DATABASE OPTION (DIVISI & ASISTEN) + APPROVAL PER DIVISI -->
+  <!-- TAB 4: DATABASE OPTION & AKUN (APPROVAL, ASISTEN, KORLAP) -->
   <section class="view" id="view-master" hidden>
     <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div>
-        <h2>Database Option &amp; Akun Approval per Divisi</h2>
-        <p class="sub" style="margin:0">Kelola akun login Approver per Divisi serta daftar Asisten / Mandor.</p>
+        <h2>Database Option &amp; Akun Operasional</h2>
+        <p class="sub" style="margin:0">Kelola akun Approver per Divisi, Asisten/Mandor, dan Akun Korlap Distribusi BBM.</p>
       </div>
       <button type="button" class="btn sm" id="btnSeedMaster">Isi contoh data awal</button>
     </div>
@@ -247,14 +307,49 @@
         <div class="tablewrap" id="assistantTable"></div>
       </div>
     </div>
+
+    <!-- Akun Korlap Distribusi BBM -->
+    <div class="panel" style="margin-top:14px">
+      <h2 id="klFormTitle">Akun Korlap Distribusi BBM</h2>
+      <p class="sub">Akun login untuk mengakses Perintah Kerja Rute, mengisi Top-Up muatan fuel truck, dan membatalkan pendistribusian.</p>
+      <form id="korlapForm" style="display:grid;gap:10px;margin-bottom:16px">
+        <input type="hidden" name="editId" id="kl-edit-id">
+        <div class="grid2">
+          <div class="field">
+            <label for="kl-nama">Nama Korlap <span class="req">*</span></label>
+            <input id="kl-nama" name="nama" placeholder="cth. Budi Santoso" required>
+          </div>
+          <div class="field">
+            <label for="kl-kontak">Nomor WA / HP</label>
+            <input id="kl-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx">
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="kl-username">Username / ID Korlap <span class="req">*</span></label>
+            <input id="kl-username" name="username" class="mono" placeholder="cth. korlap.bbm" required>
+          </div>
+          <div class="field">
+            <label for="kl-pin">PIN / Password <span class="req">*</span></label>
+            <input id="kl-pin" name="pin" type="password" class="mono" placeholder="cth. 5678" required>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="submit" class="btn primary sm" id="btnSaveKl">Simpan akun korlap</button>
+          <button type="button" class="btn ghost sm" id="btnCancelKl" hidden>Batal edit</button>
+          <span class="note" id="klMsg"></span>
+        </div>
+      </form>
+      <div class="tablewrap" id="korlapTable"></div>
+    </div>
   </section>
 
-  <!-- TAB 4: DATABASE FUEL TRUCK -->
+  <!-- TAB 5: DATABASE FUEL TRUCK & AKUN DRIVER -->
   <section class="view" id="view-armada" hidden>
     <div class="split">
       <form class="panel" id="truckForm" novalidate>
-        <h2 id="truckFormTitle">Tambah / Edit Fuel Truck</h2>
-        <p class="sub">Data armada untuk pembagian rute dan perintah kerja. Jika status Perbaikan, wajib isi tanggal masuk workshop / rusak.</p>
+        <h2 id="truckFormTitle">Tambah / Edit Fuel Truck &amp; Akun Driver</h2>
+        <p class="sub">Atur kapasitas, muatan aktual/top-up, akun login driver, atau tanggal masuk workshop bila status Perbaikan.</p>
         <fieldset>
           <div class="grid2">
             <div class="field"><label for="t-nomor">Nomor fuel truck <span class="req">*</span></label><input id="t-nomor" name="nomor" class="mono" placeholder="cth. FT-01" required></div>
@@ -266,8 +361,16 @@
           </div>
           <div class="grid3">
             <div class="field"><label for="t-kap">Kapasitas tangki (L) <span class="req">*</span></label><input id="t-kap" name="kapasitas" type="number" min="1" class="mono" placeholder="5000" required></div>
+            <div class="field"><label for="t-muatan">Muatan aktual saat ini (L)</label><input id="t-muatan" name="muatanAktual" type="number" min="0" class="mono" placeholder="3500"></div>
             <div class="field"><label for="t-area">Area utama</label><select id="t-area" name="area"><option value="">Semua lokasi</option></select></div>
+          </div>
+          <div class="grid2">
             <div class="field"><label for="t-status">Status</label><select id="t-status" name="status"><option>Aktif</option><option>Standby</option><option>Perbaikan</option></select></div>
+            <div class="field"><label for="t-catatan">Catatan</label><input id="t-catatan" name="catatan"></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label for="t-user">Username Login Driver <span class="req">*</span></label><input id="t-user" name="username" class="mono" placeholder="cth. driver.ft01" required></div>
+            <div class="field"><label for="t-pin">PIN / Password Driver <span class="req">*</span></label><input id="t-pin" name="pin" type="password" class="mono" placeholder="cth. 1234" required></div>
           </div>
           <div class="grid2" id="wrapWorkshopDate" hidden>
             <div class="field">
@@ -279,7 +382,6 @@
               <input id="t-workshop-note" name="workshopNote" placeholder="cth. Perbaikan pompa / transmisi">
             </div>
           </div>
-          <div class="field"><label for="t-catatan">Catatan</label><input id="t-catatan" name="catatan"></div>
         </fieldset>
         <div class="actions">
           <button class="btn primary" type="submit" id="btnTruck">Simpan fuel truck</button>
@@ -288,15 +390,19 @@
         </div>
       </form>
       <div class="panel">
-        <h2>Aturan Penjadwalan</h2>
-        <p class="sub">Truck berstatus <b>Aktif</b> dan <b>Standby</b> dipakai untuk pembagian rute otomatis berdasarkan kesesuaian area utama, urutan shift/jam/lokasi/block, dan sisa kapasitas tangki. Truck berstatus <b>Perbaikan</b> otomatis dikunci dari rute dan menampilkan tanggal masuk workshop.</p>
+        <h2>Aturan Muatan, Top-Up &amp; Link Driver</h2>
+        <p class="sub"><b>Kapasitas</b> = kapasitas tangki penuh (mis. 5.000 L). <b>Muatan Aktual</b> = stok solar di tangki truck (bisa di-top-up oleh Korlap). <b>Estimasi Pendistribusian</b> = total liter titik penjadwalan pada tanggal &amp; shift terpilih.</p>
+        <p class="sub">Setiap truck memiliki <b>Link Harian Driver</b> (<code>#driver?date=YYYY-MM-DD&amp;truck=...</code>) yang hanya menampilkan rute pada tanggal tersebut setelah login akun driver.</p>
       </div>
     </div>
     <div class="tablewrap" id="truckTable"></div>
   </section>
 
-  <!-- VIEW KHUSUS: HALAMAN APPROVAL VIA LINK (TERKUNCI DARI MENU LAIN) -->
+  <!-- VIEW KHUSUS: HALAMAN APPROVAL VIA LINK -->
   <section class="view" id="view-approval" hidden></section>
+
+  <!-- VIEW KHUSUS: HALAMAN PERINTAH DRIVER HARIAN (FOKUS KE TANGGAL) -->
+  <section class="view" id="view-driver" hidden></section>
 </main>
 
 <div class="toast" id="toast" hidden role="status"></div>
