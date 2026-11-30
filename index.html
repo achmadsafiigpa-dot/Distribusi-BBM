@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="styles.css">
   <style>
-    .recent.compact{gap:6px}
+    .recent.compact{gap:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
     .recent.compact li{padding:7px 10px;font-size:12px;line-height:1.35}
     .recent.compact .r1{font-size:12.5px}
     .recent.compact .r2{font-size:11px;margin-top:2px}
@@ -20,6 +20,7 @@
     .fuel-metric span{display:block;font-size:10.5px;color:var(--muted,#64748b)}
     .fuel-metric b{font-family:'IBM Plex Mono',monospace;font-size:12.5px}
     .fuel-metric.warn{border-color:#d97706;background:#fffbeb}
+    .stack-col{display:grid;gap:16px}
   </style>
 </head>
 <body>
@@ -48,12 +49,21 @@
 <main class="wrap">
   <div class="banner" id="banner" hidden></div>
 
-  <!-- TAB 1: FORM MULTI-UNIT -->
+  <!-- TAB 1: FORM MULTI-UNIT (LOGIN ASISTEN / MANDOR + PERMINTAAN TERBARU DI BAWAH) -->
   <section class="view" id="view-form">
-    <div class="split">
+    <div id="assistantGate"></div>
+    <div class="stack-col" id="assistantWorkspace" hidden>
       <form class="panel" id="reqForm" novalidate>
-        <h2>Form Permintaan Pendistribusian BBM</h2>
-        <p class="sub">Diisi per asisten atau mandor divisi minimal H-1 (besok atau tanggal setelahnya). Tidak menerima permintaan hari ini atau tanggal mundur.</p>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+          <div>
+            <h2>Form Permintaan Pendistribusian BBM</h2>
+            <p class="sub">Diisi minimal H-1 (besok atau tanggal setelahnya). Tidak menerima permintaan hari ini atau tanggal mundur.</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="chip st-Approved" id="activeAsBadge">Asisten</span>
+            <button type="button" class="btn sm ghost" id="btnLogoutAssistant">Keluar Asisten</button>
+          </div>
+        </div>
 
         <fieldset>
           <legend>1. Identitas Pemohon &amp; Approval Divisi</legend>
@@ -65,18 +75,13 @@
             </div>
             <div class="field">
               <label for="f-divisi">Divisi / Departemen <span class="req">*</span></label>
-              <select id="f-divisi" name="divisi" required>
-                <option value="">— pilih divisi —</option>
-              </select>
+              <input id="f-divisi" name="divisi" readonly required>
             </div>
           </div>
           <div class="grid2">
             <div class="field">
               <label for="f-asisten">Nama asisten / mandor <span class="req">*</span></label>
-              <select id="f-asisten" name="asisten" required>
-                <option value="">— pilih asisten / mandor —</option>
-              </select>
-              <small>Otomatis terfilter sesuai divisi yang dipilih</small>
+              <input id="f-asisten" name="asisten" readonly required>
             </div>
             <div class="field">
               <label for="f-kontak">Nomor yang bisa dihubungi <span class="req">*</span></label>
@@ -90,7 +95,7 @@
         </fieldset>
 
         <fieldset>
-          <legend>2. Shift &amp; Daftar Unit Diminta</legend>
+          <legend>2. Shift &amp; Daftar Unit Diminta (Pilih / Search dari Database Unit)</legend>
           <div class="field">
             <span class="label" id="lbl-shift">Shift pengisian default <span class="req" style="color:var(--bad)">*</span></span>
             <div class="seg" role="radiogroup" aria-labelledby="lbl-shift" id="seg-shift"></div>
@@ -104,18 +109,21 @@
             </div>
           </div>
 
+          <!-- Datalist Search / Dropdown Unit -->
+          <datalist id="unitCatalogList"></datalist>
+
           <div class="tablewrap">
             <table class="unit-rows">
               <thead>
                 <tr>
-                  <th style="width:120px">No. Yonyou *</th>
-                  <th style="width:105px">No. Unit *</th>
-                  <th style="width:130px">Jenis Unit *</th>
-                  <th style="width:120px">Operator *</th>
-                  <th style="width:82px">Liter *</th>
-                  <th style="width:80px">Lokasi *</th>
-                  <th style="width:100px">Block *</th>
-                  <th style="width:90px">Jam *</th>
+                  <th style="width:125px">No. Yonyou *</th>
+                  <th style="width:140px">No. Unit (Search/Pilih) *</th>
+                  <th style="width:145px">Jenis Unit *</th>
+                  <th style="width:130px">Operator *</th>
+                  <th style="width:85px">Liter *</th>
+                  <th style="width:82px">Lokasi *</th>
+                  <th style="width:105px">Block *</th>
+                  <th style="width:92px">Jam *</th>
                   <th>Keterangan</th>
                   <th style="width:36px"></th>
                 </tr>
@@ -133,9 +141,10 @@
         </div>
       </form>
 
+      <!-- PERMINTAAN TERBARU DIPINDAHKAN KE BAWAH FORM PERMINTAAN -->
       <div class="panel">
         <h2>Permintaan Terbaru</h2>
-        <p class="sub">Ringkasan status approval, rute, dan cetak BPS.</p>
+        <p class="sub">Ringkasan status approval divisi, penjadwalan fuel truck, dan cetak Bon Permintaan Solar (BPS).</p>
         <ul class="recent compact" id="recent"></ul>
       </div>
     </div>
@@ -143,8 +152,8 @@
 
   <!-- TAB 2: RUTE & PERINTAH KERJA (AKSES KORLAP DISTRIBUSI BBM) -->
   <section class="view" id="view-rute" hidden>
-    <div id="korlapGate"></div>
-    <div id="korlapWorkspace" hidden>
+    <div id="korlapGate-rute"></div>
+    <div id="korlapWorkspace-rute" hidden>
       <div class="panel">
         <div class="toolbar">
           <div class="field"><label for="r-date">Hari pendistribusian</label><input type="date" id="r-date"></div>
@@ -211,191 +220,249 @@
     </div>
   </section>
 
-  <!-- TAB 4: DATABASE OPTION & AKUN (APPROVAL, ASISTEN, KORLAP) -->
+  <!-- TAB 4: MASTER & APPROVAL (HANYA BISA DIAKSES KORLAP) -->
   <section class="view" id="view-master" hidden>
-    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <div>
-        <h2>Database Option &amp; Akun Operasional</h2>
-        <p class="sub" style="margin:0">Kelola akun Approver per Divisi, Asisten/Mandor, dan Akun Korlap Distribusi BBM.</p>
-      </div>
-      <button type="button" class="btn sm" id="btnSeedMaster">Isi contoh data awal</button>
-    </div>
-
-    <div class="split">
-      <!-- Approval per Divisi -->
-      <div class="panel">
-        <h2 id="apFormTitle">Akun Approval per Divisi</h2>
-        <p class="sub">Setiap divisi memiliki akun approver (Username &amp; PIN) untuk membuka link persetujuan.</p>
-        <form id="approvalForm" style="display:grid;gap:10px;margin-bottom:16px">
-          <input type="hidden" name="editId" id="ap-edit-id">
-          <div class="grid2">
-            <div class="field">
-              <label for="ap-divisi">Nama divisi <span class="req">*</span></label>
-              <input id="ap-divisi" name="divisi" placeholder="cth. UPKEEP &amp; MANURING" required>
-            </div>
-            <div class="field">
-              <label for="ap-nama">Nama approver <span class="req">*</span></label>
-              <input id="ap-nama" name="approverNama" placeholder="cth. BAPAK HAMIM AHMADI" required>
-            </div>
-          </div>
-          <div class="grid2">
-            <div class="field">
-              <label for="ap-jabatan">Jabatan</label>
-              <input id="ap-jabatan" name="jabatan" placeholder="cth. Department Manager / Askep">
-            </div>
-            <div class="field">
-              <label for="ap-kontak">Nomor WA / HP approver</label>
-              <input id="ap-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx">
-            </div>
-          </div>
-          <div class="grid2">
-            <div class="field">
-              <label for="ap-username">Username / ID Login <span class="req">*</span></label>
-              <input id="ap-username" name="username" class="mono" placeholder="cth. hamim.upkeep" required>
-            </div>
-            <div class="field">
-              <label for="ap-pin">PIN / Password Login <span class="req">*</span></label>
-              <input id="ap-pin" name="pin" type="password" class="mono" placeholder="cth. 123456" required>
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <button type="submit" class="btn primary sm" id="btnSaveAp">Simpan akun approval</button>
-            <button type="button" class="btn ghost sm" id="btnCancelAp" hidden>Batal edit</button>
-            <span class="note" id="apMsg"></span>
-          </div>
-        </form>
-        <div class="tablewrap" id="approvalTable"></div>
+    <div id="korlapGate-master"></div>
+    <div id="korlapWorkspace-master" hidden>
+      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2>Master Database &amp; Akun Operasional</h2>
+          <p class="sub" style="margin:0">Kelola Database Unit Alat, Akun Approver per Divisi, Akun Asisten/Mandor, dan Akun Korlap Distribusi BBM.</p>
+        </div>
+        <button type="button" class="btn sm" id="btnSeedMaster">Isi contoh data awal</button>
       </div>
 
-      <!-- Pilihan Asisten / Mandor -->
-      <div class="panel">
-        <h2 id="asFormTitle">Pilihan Asisten / Mandor</h2>
-        <p class="sub">Nama asisten/mandor yang dapat dipilih pada form permintaan.</p>
-        <form id="assistantForm" style="display:grid;gap:10px;margin-bottom:16px">
-          <input type="hidden" name="editId" id="as-edit-id">
-          <div class="grid2">
-            <div class="field">
-              <label for="as-divisi">Divisi <span class="req">*</span></label>
-              <select id="as-divisi" name="divisi" required>
-                <option value="">— pilih divisi —</option>
-              </select>
+      <div class="split">
+        <!-- Approval per Divisi -->
+        <div class="panel">
+          <h2 id="apFormTitle">Akun Approval per Divisi</h2>
+          <p class="sub">Setiap divisi memiliki akun approver (Username &amp; PIN) untuk membuka link persetujuan.</p>
+          <form id="approvalForm" style="display:grid;gap:10px;margin-bottom:16px">
+            <input type="hidden" name="editId" id="ap-edit-id">
+            <div class="grid2">
+              <div class="field">
+                <label for="ap-divisi">Nama divisi <span class="req">*</span></label>
+                <input id="ap-divisi" name="divisi" placeholder="cth. UPKEEP &amp; MANURING" required>
+              </div>
+              <div class="field">
+                <label for="ap-nama">Nama approver <span class="req">*</span></label>
+                <input id="ap-nama" name="approverNama" placeholder="cth. BAPAK HAMIM AHMADI" required>
+              </div>
             </div>
-            <div class="field">
-              <label for="as-nama">Nama asisten / mandor <span class="req">*</span></label>
-              <input id="as-nama" name="nama" placeholder="cth. Andi Wijaya" required>
+            <div class="grid2">
+              <div class="field">
+                <label for="ap-jabatan">Jabatan</label>
+                <input id="ap-jabatan" name="jabatan" placeholder="cth. Department Manager / Askep">
+              </div>
+              <div class="field">
+                <label for="ap-kontak">Nomor WA / HP approver</label>
+                <input id="ap-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx">
+              </div>
             </div>
-          </div>
-          <div class="grid2">
-            <div class="field">
-              <label for="as-role">Peran</label>
-              <select id="as-role" name="role">
-                <option>Asisten</option>
-                <option>Mandor</option>
-              </select>
+            <div class="grid2">
+              <div class="field">
+                <label for="ap-username">Username / ID Login <span class="req">*</span></label>
+                <input id="ap-username" name="username" class="mono" placeholder="cth. hamim.upkeep" required>
+              </div>
+              <div class="field">
+                <label for="ap-pin">PIN / Password Login <span class="req">*</span></label>
+                <input id="ap-pin" name="pin" type="password" class="mono" placeholder="cth. 123456" required>
+              </div>
             </div>
-            <div class="field">
-              <label for="as-kontak">Nomor HP / WA <span class="req">*</span></label>
-              <input id="as-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx" required>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="submit" class="btn primary sm" id="btnSaveAp">Simpan akun approval</button>
+              <button type="button" class="btn ghost sm" id="btnCancelAp" hidden>Batal edit</button>
+              <span class="note" id="apMsg"></span>
             </div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <button type="submit" class="btn primary sm" id="btnSaveAs">Simpan asisten / mandor</button>
-            <button type="button" class="btn ghost sm" id="btnCancelAs" hidden>Batal edit</button>
-            <span class="note" id="asMsg"></span>
-          </div>
-        </form>
-        <div class="tablewrap" id="assistantTable"></div>
-      </div>
-    </div>
+          </form>
+          <div class="tablewrap" id="approvalTable"></div>
+        </div>
 
-    <!-- Akun Korlap Distribusi BBM -->
-    <div class="panel" style="margin-top:14px">
-      <h2 id="klFormTitle">Akun Korlap Distribusi BBM</h2>
-      <p class="sub">Akun login untuk mengakses Perintah Kerja Rute, mengisi Top-Up muatan fuel truck, dan membatalkan pendistribusian.</p>
-      <form id="korlapForm" style="display:grid;gap:10px;margin-bottom:16px">
-        <input type="hidden" name="editId" id="kl-edit-id">
-        <div class="grid2">
-          <div class="field">
-            <label for="kl-nama">Nama Korlap <span class="req">*</span></label>
-            <input id="kl-nama" name="nama" placeholder="cth. Budi Santoso" required>
-          </div>
-          <div class="field">
-            <label for="kl-kontak">Nomor WA / HP</label>
-            <input id="kl-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx">
-          </div>
+        <!-- Akun Asisten / Mandor -->
+        <div class="panel">
+          <h2 id="asFormTitle">Akun Asisten / Mandor Divisi</h2>
+          <p class="sub">Akun login pemohon untuk mengisi Form Permintaan BBM sesuai divisinya.</p>
+          <form id="assistantForm" style="display:grid;gap:10px;margin-bottom:16px">
+            <input type="hidden" name="editId" id="as-edit-id">
+            <div class="grid2">
+              <div class="field">
+                <label for="as-divisi">Divisi <span class="req">*</span></label>
+                <select id="as-divisi" name="divisi" required>
+                  <option value="">— pilih divisi —</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="as-nama">Nama asisten / mandor <span class="req">*</span></label>
+                <input id="as-nama" name="nama" placeholder="cth. Andi Wijaya" required>
+              </div>
+            </div>
+            <div class="grid2">
+              <div class="field">
+                <label for="as-role">Peran</label>
+                <select id="as-role" name="role">
+                  <option>Asisten</option>
+                  <option>Mandor</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="as-kontak">Nomor HP / WA <span class="req">*</span></label>
+                <input id="as-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx" required>
+              </div>
+            </div>
+            <div class="grid2">
+              <div class="field">
+                <label for="as-username">Username Login <span class="req">*</span></label>
+                <input id="as-username" name="username" class="mono" placeholder="cth. andi.asisten" required>
+              </div>
+              <div class="field">
+                <label for="as-pin">PIN / Password <span class="req">*</span></label>
+                <input id="as-pin" name="pin" type="password" class="mono" placeholder="cth. 1234" required>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="submit" class="btn primary sm" id="btnSaveAs">Simpan asisten / mandor</button>
+              <button type="button" class="btn ghost sm" id="btnCancelAs" hidden>Batal edit</button>
+              <span class="note" id="asMsg"></span>
+            </div>
+          </form>
+          <div class="tablewrap" id="assistantTable"></div>
         </div>
-        <div class="grid2">
-          <div class="field">
-            <label for="kl-username">Username / ID Korlap <span class="req">*</span></label>
-            <input id="kl-username" name="username" class="mono" placeholder="cth. korlap.bbm" required>
-          </div>
-          <div class="field">
-            <label for="kl-pin">PIN / Password <span class="req">*</span></label>
-            <input id="kl-pin" name="pin" type="password" class="mono" placeholder="cth. 5678" required>
-          </div>
+      </div>
+
+      <div class="split" style="margin-top:14px">
+        <!-- Database Unit Pengisian -->
+        <div class="panel">
+          <h2 id="unitFormTitle">Database Unit Pengisian BBM</h2>
+          <p class="sub">Daftar unit / alat agar muncul sebagai dropdown &amp; pencarian otomatis di Form Permintaan.</p>
+          <form id="unitMasterForm" style="display:grid;gap:10px;margin-bottom:16px">
+            <input type="hidden" name="editId" id="um-edit-id">
+            <div class="grid2">
+              <div class="field">
+                <label for="um-kode">No. Unit / Kode Alat <span class="req">*</span></label>
+                <input id="um-kode" name="unitKode" class="mono" placeholder="cth. DT-114 / EX-02" required>
+              </div>
+              <div class="field">
+                <label for="um-jenis">Jenis Unit <span class="req">*</span></label>
+                <select id="um-jenis" name="jenisUnit">
+                  <option>Heavy Equipment</option>
+                  <option>Light Vehicle</option>
+                  <option>Secondary/Tertiary Tank</option>
+                  <option>Lainnya</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid2">
+              <div class="field">
+                <label for="um-desc">Merk / Tipe / Keterangan Unit</label>
+                <input id="um-desc" name="deskripsi" placeholder="cth. Excavator Komatsu PC200">
+              </div>
+              <div class="field">
+                <label for="um-div">Divisi Pemilik (Opsional)</label>
+                <input id="um-div" name="divisi" placeholder="cth. UPKEEP &amp; MANURING">
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="submit" class="btn primary sm" id="btnSaveUm">Simpan unit ke database</button>
+              <button type="button" class="btn ghost sm" id="btnCancelUm" hidden>Batal edit</button>
+              <span class="note" id="umMsg"></span>
+            </div>
+          </form>
+          <div class="tablewrap" id="unitMasterTable"></div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button type="submit" class="btn primary sm" id="btnSaveKl">Simpan akun korlap</button>
-          <button type="button" class="btn ghost sm" id="btnCancelKl" hidden>Batal edit</button>
-          <span class="note" id="klMsg"></span>
+
+        <!-- Akun Korlap Distribusi BBM -->
+        <div class="panel">
+          <h2 id="klFormTitle">Akun Korlap Distribusi BBM</h2>
+          <p class="sub">Akun otoritas penuh untuk Rute, Top-Up, Database Fuel Truck, dan Master &amp; Approval.</p>
+          <form id="korlapForm" style="display:grid;gap:10px;margin-bottom:16px">
+            <input type="hidden" name="editId" id="kl-edit-id">
+            <div class="grid2">
+              <div class="field">
+                <label for="kl-nama">Nama Korlap <span class="req">*</span></label>
+                <input id="kl-nama" name="nama" placeholder="cth. Budi Santoso" required>
+              </div>
+              <div class="field">
+                <label for="kl-kontak">Nomor WA / HP</label>
+                <input id="kl-kontak" name="kontak" class="mono" placeholder="08xx xxxx xxxx">
+              </div>
+            </div>
+            <div class="grid2">
+              <div class="field">
+                <label for="kl-username">Username / ID Korlap <span class="req">*</span></label>
+                <input id="kl-username" name="username" class="mono" placeholder="cth. korlap.bbm" required>
+              </div>
+              <div class="field">
+                <label for="kl-pin">PIN / Password <span class="req">*</span></label>
+                <input id="kl-pin" name="pin" type="password" class="mono" placeholder="cth. 5678" required>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="submit" class="btn primary sm" id="btnSaveKl">Simpan akun korlap</button>
+              <button type="button" class="btn ghost sm" id="btnCancelKl" hidden>Batal edit</button>
+              <span class="note" id="klMsg"></span>
+            </div>
+          </form>
+          <div class="tablewrap" id="korlapTable"></div>
         </div>
-      </form>
-      <div class="tablewrap" id="korlapTable"></div>
+      </div>
     </div>
   </section>
 
-  <!-- TAB 5: DATABASE FUEL TRUCK & AKUN DRIVER -->
+  <!-- TAB 5: DATABASE FUEL TRUCK & AKUN DRIVER (HANYA BISA DIAKSES KORLAP) -->
   <section class="view" id="view-armada" hidden>
-    <div class="split">
-      <form class="panel" id="truckForm" novalidate>
-        <h2 id="truckFormTitle">Tambah / Edit Fuel Truck &amp; Akun Driver</h2>
-        <p class="sub">Atur kapasitas, muatan aktual/top-up, akun login driver, atau tanggal masuk workshop bila status Perbaikan.</p>
-        <fieldset>
-          <div class="grid2">
-            <div class="field"><label for="t-nomor">Nomor fuel truck <span class="req">*</span></label><input id="t-nomor" name="nomor" class="mono" placeholder="cth. FT-01" required></div>
-            <div class="field"><label for="t-plat">Nomor polisi / plat</label><input id="t-plat" name="plat" class="mono" placeholder="cth. KB 8123 XY"></div>
-          </div>
-          <div class="grid2">
-            <div class="field"><label for="t-driver">Nama driver <span class="req">*</span></label><input id="t-driver" name="driver" required></div>
-            <div class="field"><label for="t-hp">Nomor driver <span class="req">*</span></label><input id="t-hp" name="hp" type="tel" class="mono" placeholder="08xx xxxx xxxx" required></div>
-          </div>
-          <div class="grid3">
-            <div class="field"><label for="t-kap">Kapasitas tangki (L) <span class="req">*</span></label><input id="t-kap" name="kapasitas" type="number" min="1" class="mono" placeholder="5000" required></div>
-            <div class="field"><label for="t-muatan">Muatan aktual saat ini (L)</label><input id="t-muatan" name="muatanAktual" type="number" min="0" class="mono" placeholder="3500"></div>
-            <div class="field"><label for="t-area">Area utama</label><select id="t-area" name="area"><option value="">Semua lokasi</option></select></div>
-          </div>
-          <div class="grid2">
-            <div class="field"><label for="t-status">Status</label><select id="t-status" name="status"><option>Aktif</option><option>Standby</option><option>Perbaikan</option></select></div>
-            <div class="field"><label for="t-catatan">Catatan</label><input id="t-catatan" name="catatan"></div>
-          </div>
-          <div class="grid2">
-            <div class="field"><label for="t-user">Username Login Driver <span class="req">*</span></label><input id="t-user" name="username" class="mono" placeholder="cth. driver.ft01" required></div>
-            <div class="field"><label for="t-pin">PIN / Password Driver <span class="req">*</span></label><input id="t-pin" name="pin" type="password" class="mono" placeholder="cth. 1234" required></div>
-          </div>
-          <div class="grid2" id="wrapWorkshopDate" hidden>
-            <div class="field">
-              <label for="t-workshop-date">Tanggal Masuk Workshop / Rusak <span class="req">*</span></label>
-              <input id="t-workshop-date" name="workshopDate" type="date">
+    <div id="korlapGate-armada"></div>
+    <div id="korlapWorkspace-armada" hidden>
+      <div class="split">
+        <form class="panel" id="truckForm" novalidate>
+          <h2 id="truckFormTitle">Tambah / Edit Fuel Truck &amp; Akun Driver</h2>
+          <p class="sub">Atur kapasitas, muatan aktual/top-up, akun login driver, atau tanggal masuk workshop bila status Perbaikan.</p>
+          <fieldset>
+            <div class="grid2">
+              <div class="field"><label for="t-nomor">Nomor fuel truck <span class="req">*</span></label><input id="t-nomor" name="nomor" class="mono" placeholder="cth. FT-01" required></div>
+              <div class="field"><label for="t-plat">Nomor polisi / plat</label><input id="t-plat" name="plat" class="mono" placeholder="cth. KB 8123 XY"></div>
             </div>
-            <div class="field">
-              <label for="t-workshop-note">Keterangan Kerusakan</label>
-              <input id="t-workshop-note" name="workshopNote" placeholder="cth. Perbaikan pompa / transmisi">
+            <div class="grid2">
+              <div class="field"><label for="t-driver">Nama driver <span class="req">*</span></label><input id="t-driver" name="driver" required></div>
+              <div class="field"><label for="t-hp">Nomor driver <span class="req">*</span></label><input id="t-hp" name="hp" type="tel" class="mono" placeholder="08xx xxxx xxxx" required></div>
             </div>
+            <div class="grid3">
+              <div class="field"><label for="t-kap">Kapasitas tangki (L) <span class="req">*</span></label><input id="t-kap" name="kapasitas" type="number" min="1" class="mono" placeholder="5000" required></div>
+              <div class="field"><label for="t-muatan">Muatan aktual saat ini (L)</label><input id="t-muatan" name="muatanAktual" type="number" min="0" class="mono" placeholder="3500"></div>
+              <div class="field"><label for="t-area">Area utama</label><select id="t-area" name="area"><option value="">Semua lokasi</option></select></div>
+            </div>
+            <div class="grid2">
+              <div class="field"><label for="t-status">Status</label><select id="t-status" name="status"><option>Aktif</option><option>Standby</option><option>Perbaikan</option></select></div>
+              <div class="field"><label for="t-catatan">Catatan</label><input id="t-catatan" name="catatan"></div>
+            </div>
+            <div class="grid2">
+              <div class="field"><label for="t-user">Username Login Driver <span class="req">*</span></label><input id="t-user" name="username" class="mono" placeholder="cth. driver.ft01" required></div>
+              <div class="field"><label for="t-pin">PIN / Password Driver <span class="req">*</span></label><input id="t-pin" name="pin" type="password" class="mono" placeholder="cth. 1234" required></div>
+            </div>
+            <div class="grid2" id="wrapWorkshopDate" hidden>
+              <div class="field">
+                <label for="t-workshop-date">Tanggal Masuk Workshop / Rusak <span class="req">*</span></label>
+                <input id="t-workshop-date" name="workshopDate" type="date">
+              </div>
+              <div class="field">
+                <label for="t-workshop-note">Keterangan Kerusakan</label>
+                <input id="t-workshop-note" name="workshopNote" placeholder="cth. Perbaikan pompa / transmisi">
+              </div>
+            </div>
+          </fieldset>
+          <div class="actions">
+            <button class="btn primary" type="submit" id="btnTruck">Simpan fuel truck</button>
+            <button class="btn ghost" type="button" id="btnTruckCancel" hidden>Batal edit</button>
+            <span class="note" id="truckMsg" role="status"></span>
           </div>
-        </fieldset>
-        <div class="actions">
-          <button class="btn primary" type="submit" id="btnTruck">Simpan fuel truck</button>
-          <button class="btn ghost" type="button" id="btnTruckCancel" hidden>Batal edit</button>
-          <span class="note" id="truckMsg" role="status"></span>
+        </form>
+        <div class="panel">
+          <h2>Aturan Muatan, Top-Up &amp; Link Driver</h2>
+          <p class="sub"><b>Kapasitas</b> = kapasitas tangki penuh (mis. 5.000 L). <b>Muatan Aktual</b> = stok solar di tangki truck (bisa di-top-up oleh Korlap). <b>Estimasi Pendistribusian</b> = total liter titik penjadwalan pada tanggal &amp; shift terpilih.</p>
+          <p class="sub">Setiap truck memiliki <b>Link Harian Driver</b> (<code>#driver?date=YYYY-MM-DD&amp;truck=...</code>) yang hanya menampilkan rute pada tanggal tersebut setelah login akun driver.</p>
         </div>
-      </form>
-      <div class="panel">
-        <h2>Aturan Muatan, Top-Up &amp; Link Driver</h2>
-        <p class="sub"><b>Kapasitas</b> = kapasitas tangki penuh (mis. 5.000 L). <b>Muatan Aktual</b> = stok solar di tangki truck (bisa di-top-up oleh Korlap). <b>Estimasi Pendistribusian</b> = total liter titik penjadwalan pada tanggal &amp; shift terpilih.</p>
-        <p class="sub">Setiap truck memiliki <b>Link Harian Driver</b> (<code>#driver?date=YYYY-MM-DD&amp;truck=...</code>) yang hanya menampilkan rute pada tanggal tersebut setelah login akun driver.</p>
       </div>
+      <div class="tablewrap" id="truckTable"></div>
     </div>
-    <div class="tablewrap" id="truckTable"></div>
   </section>
 
   <!-- VIEW KHUSUS: HALAMAN APPROVAL VIA LINK -->
