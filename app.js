@@ -4,8 +4,35 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { FIREBASE_CONFIG } from "./firebase-config.js";
 
-const app = initializeApp(FIREBASE_CONFIG);
-const db = getFirestore(app);
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;"
+}[c]));
+
+function showFatalError(err) {
+  console.error(err);
+  if ($("#conn")) $("#conn").textContent = "Error";
+  const b = $("#banner");
+  if (b) {
+    b.hidden = false;
+    b.textContent = "Terjadi kesalahan script: " + (err?.message || String(err));
+  }
+}
+
+window.addEventListener("error", e => showFatalError(e.error || e.message));
+window.addEventListener("unhandledrejection", e => showFatalError(e.reason));
+
+let app, db;
+try {
+  app = initializeApp(FIREBASE_CONFIG);
+  db = getFirestore(app);
+} catch (err) {
+  showFatalError(err);
+}
 
 const COL_REQ = "requests";
 const COL_TRUCKS = "trucks";
@@ -15,18 +42,20 @@ const COL_KORLAP = "master_korlap";
 const COL_UNITS = "master_units";
 const COL_DIST_LOGS = "distribution_logs";
 
-/* ---------- Manajemen Sesi Login (Approver, Korlap, Driver, Asisten/Mandor) ---------- */
+/* ---------- Manajemen Sesi Login ---------- */
 const SESSION_APPROVER_KEY = "bbm_active_approver";
 const SESSION_KORLAP_KEY = "bbm_active_korlap";
 const SESSION_DRIVER_KEY = "bbm_active_driver";
 const SESSION_ASSISTANT_KEY = "bbm_active_assistant";
 
-function readSession(key){
+function readSession(key) {
   try { return JSON.parse(sessionStorage.getItem(key) || "null"); } catch { return null; }
 }
-function writeSession(key, val){
-  if(!val) sessionStorage.removeItem(key);
-  else sessionStorage.setItem(key, JSON.stringify(val));
+function writeSession(key, val) {
+  try {
+    if (!val) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(val));
+  } catch {}
 }
 
 const getActiveApprover = () => readSession(SESSION_APPROVER_KEY);
@@ -38,43 +67,41 @@ const setActiveDriver = v => writeSession(SESSION_DRIVER_KEY, v);
 const getActiveAssistant = () => readSession(SESSION_ASSISTANT_KEY);
 const setActiveAssistant = v => writeSession(SESSION_ASSISTANT_KEY, v);
 
-const $ = s => document.querySelector(s);
-const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-const LOKASI = ["F1","F2","F3","F4","F5"];
+const LOKASI = ["F1", "F2", "F3", "F4", "F5"];
 const JENIS_UNIT = ["Heavy Equipment", "Light Vehicle", "Secondary/Tertiary Tank", "Lainnya"];
-const SHIFTS = ["Pagi","Siang","Malam"];
+const SHIFTS = ["Pagi", "Siang", "Malam"];
 const sIdx = s => { const i = SHIFTS.indexOf(s); return i < 0 ? 9 : i; };
 const L = n => Number(n || 0).toLocaleString("id-ID") + " L";
 
-function today(){
+function today() {
   const d = new Date();
-  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
-function tomorrow(){
+function tomorrow() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
-  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
-function fmtDate(s){
-  if(!s) return "-";
-  const [y,m,d] = s.split("-").map(Number);
-  return new Date(y,m-1,d).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+function fmtDate(s) {
+  if (!s) return "-";
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
-function fmtShort(s){
-  if(!s) return "-";
-  const [y,m,d] = s.split("-").map(Number);
-  return new Date(y,m-1,d).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"});
+function fmtShort(s) {
+  if (!s) return "-";
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 }
-function waNum(p){
-  let d = String(p || "").replace(/\D/g,"");
-  if(d.startsWith("0")) d = "62" + d.slice(1);
+function waNum(p) {
+  let d = String(p || "").replace(/\D/g, "");
+  if (d.startsWith("0")) d = "62" + d.slice(1);
   return d;
 }
 
 let toastT;
-function toast(msg){
+function toast(msg) {
   const t = $("#toast");
-  if(!t) return;
+  if (!t) return;
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastT);
@@ -97,21 +124,21 @@ const state = {
   lastShareTargetName: ""
 };
 
-function reqSort(a, b){
+function reqSort(a, b) {
   return sIdx(a.shift) - sIdx(b.shift) ||
     String(a.jam || "").localeCompare(String(b.jam || "")) ||
     String(a.lokasi || "").localeCompare(String(b.lokasi || "")) ||
     String(a.block || "").localeCompare(String(b.block || ""), "id", { numeric: true });
 }
 
-function stopSort(a, b){
+function stopSort(a, b) {
   return sIdx(a.shift) - sIdx(b.shift) ||
     (Number(a.urutan) || 0) - (Number(b.urutan) || 0) ||
     String(a.jam || "").localeCompare(String(b.jam || ""));
 }
 
 /* ---------- Parsing Hash & Kontrol Navigasi per Role ---------- */
-function parseHashRoute(){
+function parseHashRoute() {
   const raw = (location.hash || "#form").replace(/^#/, "");
   const [pathPart, queryPart = ""] = raw.split("?");
   const tab = pathPart || "form";
@@ -124,10 +151,10 @@ function parseHashRoute(){
   return { tab, codesParam, batchParam, divParam, dateParam, truckParam };
 }
 
-const TABS = ["form","rute","analisa","master","armada","approval","driver"];
-function showTab(){
+const TABS = ["form", "rute", "analisa", "master", "armada", "approval", "driver"];
+function showTab() {
   const { tab, dateParam } = parseHashRoute();
-  if(dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)){
+  if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
     state.driverDate = dateParam;
   }
 
@@ -137,57 +164,54 @@ function showTab(){
 
   let active = TABS.includes(tab) ? tab : "form";
 
-  // Approver hanya boleh di #approval
-  if(activeAp || tab === "approval"){
+  if (activeAp || tab === "approval") {
     active = "approval";
-    if(tab !== "approval") history.replaceState(null, "", "#approval");
-  }
-  // Driver hanya boleh di #driver (fokus tanggal)
-  else if(activeDr || tab === "driver"){
+    if (tab !== "approval") history.replaceState(null, "", "#approval");
+  } else if (activeDr || tab === "driver") {
     active = "driver";
-    if(tab !== "driver"){
+    if (tab !== "driver") {
       history.replaceState(null, "", `#driver?date=${encodeURIComponent(state.driverDate)}`);
     }
   }
 
   const isLockedSingleView = (active === "approval") || (active === "driver");
-  if($("#mainTabs")) $("#mainTabs").hidden = isLockedSingleView;
+  if ($("#mainTabs")) $("#mainTabs").hidden = isLockedSingleView;
 
   const btnLogoutStaff = $("#btnLogoutStaff");
-  if(btnLogoutStaff){
+  if (btnLogoutStaff) {
     btnLogoutStaff.hidden = !activeKl;
     btnLogoutStaff.textContent = activeKl ? `Keluar Korlap (${activeKl.nama})` : "Keluar Akun";
   }
 
   const subEl = $("#brandSub");
-  if(subEl){
-    if(active === "approval") subEl.textContent = "Portal Persetujuan Permintaan BBM · Akses Khusus Approver Divisi";
-    else if(active === "driver") subEl.textContent = `Halaman Perintah Harian Driver · Tanggal ${fmtDate(state.driverDate)}`;
-    else if(activeKl) subEl.textContent = `Korlap Aktif: ${activeKl.nama} · Akses Rute, Master, Armada & Top-Up`;
+  if (subEl) {
+    if (active === "approval") subEl.textContent = "Portal Persetujuan Permintaan BBM · Akses Khusus Approver Divisi";
+    else if (active === "driver") subEl.textContent = `Halaman Perintah Harian Driver · Tanggal ${fmtDate(state.driverDate)}`;
+    else if (activeKl) subEl.textContent = `Korlap Aktif: ${activeKl.nama} · Akses Rute, Master, Armada & Top-Up`;
     else subEl.textContent = "Permintaan multi-unit per asisten/mandor · Approval divisi · Rute fuel truck & log distribusi";
   }
 
   TABS.forEach(t => {
     const el = $("#view-" + t);
-    if(el) el.hidden = t !== active;
+    if (el) el.hidden = t !== active;
   });
   document.querySelectorAll("nav.tabs a").forEach(a => {
-    if(a.dataset.tab === active) a.setAttribute("aria-current","page");
+    if (a.dataset.tab === active) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
 
-  if(active === "form") renderAssistantFormView();
-  if(active === "approval") renderApprovalView();
-  if(active === "driver") renderDriverView();
-  if(active === "rute") renderKorlapProtectedTab("rute");
-  if(active === "master") renderKorlapProtectedTab("master");
-  if(active === "armada") renderKorlapProtectedTab("armada");
-  if(active === "analisa") renderAnalysisView();
+  if (active === "form") renderAssistantFormView();
+  if (active === "approval") renderApprovalView();
+  if (active === "driver") renderDriverView();
+  if (active === "rute") renderKorlapProtectedTab("rute");
+  if (active === "master") renderKorlapProtectedTab("master");
+  if (active === "armada") renderKorlapProtectedTab("armada");
+  if (active === "analisa") renderAnalysisView();
 }
 window.addEventListener("hashchange", showTab);
 
-/* ---------- Gerbang Login Korlap untuk Tab Rute, Master & Approval, dan Database Fuel Truck ---------- */
-function korlapLoginCardHtml(contextTitle){
+/* ---------- Gerbang Login Korlap ---------- */
+function korlapLoginCardHtml(contextTitle) {
   return `
     <div class="panel" style="max-width:440px;margin:20px auto">
       <h2>Login Korlap Distribusi BBM</h2>
@@ -210,7 +234,7 @@ function korlapLoginCardHtml(contextTitle){
   `;
 }
 
-function renderKorlapProtectedTab(tabKey){
+function renderKorlapProtectedTab(tabKey) {
   const titles = {
     rute: "Rute & Perintah Kerja",
     master: "Master & Approval",
@@ -218,10 +242,10 @@ function renderKorlapProtectedTab(tabKey){
   };
   const gate = $(`#korlapGate-${tabKey}`);
   const ws = $(`#korlapWorkspace-${tabKey}`);
-  if(!gate || !ws) return;
+  if (!gate || !ws) return;
 
   const activeKl = getActiveKorlap();
-  if(!activeKl){
+  if (!activeKl) {
     ws.hidden = true;
     gate.hidden = false;
     gate.innerHTML = korlapLoginCardHtml(titles[tabKey] || tabKey);
@@ -231,19 +255,19 @@ function renderKorlapProtectedTab(tabKey){
   gate.hidden = true;
   ws.hidden = false;
 
-  if(tabKey === "rute") renderRouteContent(activeKl);
-  if(tabKey === "master") renderMasterTables();
-  if(tabKey === "armada") renderTrucks();
+  if (tabKey === "rute") renderRouteContent(activeKl);
+  if (tabKey === "master") renderMasterTables();
+  if (tabKey === "armada") renderTrucks();
 }
 
-/* ---------- Gerbang Login Asisten / Mandor untuk Form Permintaan ---------- */
-function renderAssistantFormView(){
+/* ---------- Gerbang Login Asisten / Mandor ---------- */
+function renderAssistantFormView() {
   const gate = $("#assistantGate");
   const ws = $("#assistantWorkspace");
-  if(!gate || !ws) return;
+  if (!gate || !ws) return;
 
   const activeAs = getActiveAssistant();
-  if(!activeAs){
+  if (!activeAs) {
     ws.hidden = true;
     gate.hidden = false;
     gate.innerHTML = `
@@ -272,65 +296,65 @@ function renderAssistantFormView(){
   gate.hidden = true;
   ws.hidden = false;
 
-  if($("#f-divisi")) $("#f-divisi").value = activeAs.divisi || "";
-  if($("#f-asisten")) $("#f-asisten").value = activeAs.nama || "";
-  if($("#f-kontak") && !$("#f-kontak").value) $("#f-kontak").value = activeAs.kontak || "";
-  if($("#activeAsBadge")) $("#activeAsBadge").textContent = `${activeAs.nama} (${activeAs.role || "Asisten"} · ${activeAs.divisi})`;
+  if ($("#f-divisi")) $("#f-divisi").value = activeAs.divisi || "";
+  if ($("#f-asisten")) $("#f-asisten").value = activeAs.nama || "";
+  if ($("#f-kontak") && !$("#f-kontak").value) $("#f-kontak").value = activeAs.kontak || "";
+  if ($("#activeAsBadge")) $("#activeAsBadge").textContent = `${activeAs.nama} (${activeAs.role || "Asisten"} · ${activeAs.divisi})`;
   renderApprovalBanner();
 }
 
 /* ---------- Segmented Controls & Area Options ---------- */
-function seg(el, name, items, checked){
-  if(!el) return;
-  el.innerHTML = items.map((v,i) =>
-    `<input type="radio" name="${name}" id="${name}-${i}" value="${esc(v)}" ${v===checked?"checked":""}><label for="${name}-${i}">${esc(v)}</label>`
+function seg(el, name, items, checked) {
+  if (!el) return;
+  el.innerHTML = items.map((v, i) =>
+    `<input type="radio" name="${name}" id="${name}-${i}" value="${esc(v)}" ${v === checked ? "checked" : ""}><label for="${name}-${i}">${esc(v)}</label>`
   ).join("");
 }
 seg($("#seg-shift"), "shift", SHIFTS, "Pagi");
 seg($("#seg-rshift"), "rshift", ["Semua", ...SHIFTS], "Semua");
-if($("#t-area")) $("#t-area").insertAdjacentHTML("beforeend", LOKASI.map(l => `<option>${l}</option>`).join(""));
+if ($("#t-area")) $("#t-area").insertAdjacentHTML("beforeend", LOKASI.map(l => `<option>${l}</option>`).join(""));
 
-/* ---------- Multi-Unit Rows (Termasuk Nomor Yonyou & Search/Dropdown Unit) ---------- */
+/* ---------- Multi-Unit Rows ---------- */
 const unitRowsBody = $("#unitRowsBody");
-function updateUnitSummary(){
-  if(!unitRowsBody) return;
+function updateUnitSummary() {
+  if (!unitRowsBody) return;
   const rows = [...unitRowsBody.querySelectorAll("tr")];
   const sum = rows.reduce((acc, tr) => acc + Number(tr.querySelector(".u-liter")?.value || 0), 0);
-  if($("#unitCount")) $("#unitCount").textContent = rows.length;
-  if($("#totalLiter")) $("#totalLiter").textContent = L(sum);
+  if ($("#unitCount")) $("#unitCount").textContent = rows.length;
+  if ($("#totalLiter")) $("#totalLiter").textContent = L(sum);
 }
 
-function renderUnitDatalist(){
+function renderUnitDatalist() {
   const dl = $("#unitCatalogList");
-  if(!dl) return;
-  const sorted = [...unitCatalog].sort((a,b) => String(a.unitKode || "").localeCompare(String(b.unitKode || ""), "id", { numeric: true }));
+  if (!dl) return;
+  const sorted = [...unitCatalog].sort((a, b) => String(a.unitKode || "").localeCompare(String(b.unitKode || ""), "id", { numeric: true }));
   dl.innerHTML = sorted.map(u => {
     const label = [u.jenisUnit, u.deskripsi, u.divisi].filter(Boolean).join(" · ");
     return `<option value="${esc(u.unitKode)}">${esc(label)}</option>`;
   }).join("");
 }
 
-function createUnitRow(prefill = {}){
-  if(!unitRowsBody) return;
+function createUnitRow(prefill = {}) {
+  if (!unitRowsBody) return;
   const tr = document.createElement("tr");
   tr.innerHTML = `
-    <td><input class="mono u-yonyou" placeholder="YY-000123" value="${esc(prefill.noYonyou||"")}" required></td>
-    <td><input list="unitCatalogList" class="mono u-unit" placeholder="Cari / pilih unit" value="${esc(prefill.unit||"")}" required></td>
+    <td><input class="mono u-yonyou" placeholder="YY-000123" value="${esc(prefill.noYonyou || "")}" required></td>
+    <td><input list="unitCatalogList" class="mono u-unit" placeholder="Cari / pilih unit" value="${esc(prefill.unit || "")}" required></td>
     <td>
       <select class="u-jenis">
-        ${JENIS_UNIT.map(j => `<option value="${esc(j)}" ${prefill.jenisUnit===j?"selected":""}>${esc(j)}</option>`).join("")}
+        ${JENIS_UNIT.map(j => `<option value="${esc(j)}" ${prefill.jenisUnit === j ? "selected" : ""}>${esc(j)}</option>`).join("")}
       </select>
     </td>
-    <td><input class="u-op" placeholder="Operator" value="${esc(prefill.operator||"")}" required></td>
-    <td><input type="number" min="1" step="1" class="mono u-liter" placeholder="250" value="${esc(prefill.liter||"")}" required></td>
+    <td><input class="u-op" placeholder="Operator" value="${esc(prefill.operator || "")}" required></td>
+    <td><input type="number" min="1" step="1" class="mono u-liter" placeholder="250" value="${esc(prefill.liter || "")}" required></td>
     <td>
       <select class="u-lok">
-        ${LOKASI.map(l => `<option value="${l}" ${prefill.lokasi===l?"selected":""}>${l}</option>`).join("")}
+        ${LOKASI.map(l => `<option value="${l}" ${prefill.lokasi === l ? "selected" : ""}>${l}</option>`).join("")}
       </select>
     </td>
-    <td><input class="mono u-block" placeholder="C12" value="${esc(prefill.block||"")}" required></td>
-    <td><input type="time" class="mono u-jam" value="${esc(prefill.jam||"07:30")}" required></td>
-    <td><input class="u-cat" placeholder="Keterangan" value="${esc(prefill.catatan||"")}"></td>
+    <td><input class="mono u-block" placeholder="C12" value="${esc(prefill.block || "")}" required></td>
+    <td><input type="time" class="mono u-jam" value="${esc(prefill.jam || "07:30")}" required></td>
+    <td><input class="u-cat" placeholder="Keterangan" value="${esc(prefill.catatan || "")}"></td>
     <td><button type="button" class="btn sm ghost danger u-del" title="Hapus baris">✕</button></td>
   `;
   const inpUnit = tr.querySelector(".u-unit");
@@ -338,12 +362,12 @@ function createUnitRow(prefill = {}){
   inpUnit?.addEventListener("change", () => {
     const val = inpUnit.value.trim().toUpperCase();
     const found = unitCatalog.find(u => String(u.unitKode || "").trim().toUpperCase() === val);
-    if(found && found.jenisUnit && selJenis){
+    if (found && found.jenisUnit && selJenis) {
       selJenis.value = found.jenisUnit;
     }
   });
   tr.querySelector(".u-del")?.addEventListener("click", () => {
-    if(unitRowsBody.children.length <= 1){
+    if (unitRowsBody.children.length <= 1) {
       toast("Minimal harus ada 1 baris unit.");
       return;
     }
@@ -362,20 +386,20 @@ $("#btnAdd3")?.addEventListener("click", () => {
 });
 
 /* ---------- Sync Dropdown Options ---------- */
-function getApprovalByDivisi(div){
+function getApprovalByDivisi(div) {
   return approvals.find(a => (a.divisi || "").toLowerCase() === (div || "").toLowerCase());
 }
 
-function renderApprovalBanner(){
+function renderApprovalBanner() {
   const div = $("#f-divisi")?.value || "";
   const ap = getApprovalByDivisi(div);
   const infoEl = $("#approvalInfo");
-  if(!infoEl) return;
-  if(!div){
+  if (!infoEl) return;
+  if (!div) {
     infoEl.innerHTML = `<span>Approver divisi: <b>—</b></span><span class="chip st-Pending">Status awal: Menunggu Approval</span>`;
     return;
   }
-  if(ap){
+  if (ap) {
     infoEl.innerHTML =
       `<span>Approver <b>${esc(ap.divisi)}</b>: <b>${esc(ap.approverNama)}</b> ${ap.jabatan ? `(${esc(ap.jabatan)})` : ""} ${ap.kontak ? `<span class="mono">· ${esc(ap.kontak)}</span>` : ""}</span>
        <span class="chip st-Pending">Menunggu Approval</span>`;
@@ -386,30 +410,30 @@ function renderApprovalBanner(){
   }
 }
 
-function renderSelectOptions(){
+function renderSelectOptions() {
   const asDivSel = $("#as-divisi");
   const allDivs = [...new Set([
     ...approvals.map(a => a.divisi),
     ...assistants.map(a => a.divisi)
-  ].filter(Boolean))].sort((a,b) => a.localeCompare(b, "id"));
+  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "id"));
 
-  if(asDivSel){
+  if (asDivSel) {
     const prevAsDiv = asDivSel.value;
     asDivSel.innerHTML = `<option value="">— pilih divisi —</option>` +
       allDivs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
-    if(allDivs.includes(prevAsDiv)) asDivSel.value = prevAsDiv;
+    if (allDivs.includes(prevAsDiv)) asDivSel.value = prevAsDiv;
   }
   renderApprovalBanner();
 }
 
-/* ---------- Submit Request (Wajib Minimal H+1 / Besok + No. Yonyou + Login Asisten) ---------- */
+/* ---------- Submit Request ---------- */
 const reqForm = $("#reqForm");
-function enforceMinTomorrowDate(){
+function enforceMinTomorrowDate() {
   const fTgl = $("#f-tanggal");
-  if(!fTgl) return;
+  if (!fTgl) return;
   const minTgl = tomorrow();
   fTgl.min = minTgl;
-  if(!fTgl.value || fTgl.value < minTgl){
+  if (!fTgl.value || fTgl.value < minTgl) {
     fTgl.value = minTgl;
   }
 }
@@ -419,24 +443,24 @@ reqForm?.addEventListener("reset", () => {
   setTimeout(() => {
     enforceMinTomorrowDate();
     renderAssistantFormView();
-    if(unitRowsBody){
+    if (unitRowsBody) {
       unitRowsBody.innerHTML = "";
       createUnitRow();
     }
-    if($("#formMsg")) $("#formMsg").textContent = "";
+    if ($("#formMsg")) $("#formMsg").textContent = "";
   }, 0);
 });
 
-function makeKode(tgl, idx){
-  const ymd = (tgl || tomorrow()).replace(/-/g,"").slice(2);
-  const rnd = Math.random().toString(36).slice(2,6).toUpperCase().padEnd(4,"0");
+function makeKode(tgl, idx) {
+  const ymd = (tgl || tomorrow()).replace(/-/g, "").slice(2);
+  const rnd = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, "0");
   return `BBM-${ymd}-${rnd}-${idx + 1}`;
 }
 
 reqForm?.addEventListener("submit", async e => {
   e.preventDefault();
   const activeAs = getActiveAssistant();
-  if(!activeAs){
+  if (!activeAs) {
     toast("Silakan login akun Asisten / Mandor terlebih dahulu.");
     renderAssistantFormView();
     return;
@@ -450,8 +474,8 @@ reqForm?.addEventListener("submit", async e => {
   const shift = String(fd.get("shift") || "").trim();
 
   const minAllowedDate = tomorrow();
-  if(!tanggal || tanggal < minAllowedDate){
-    if($("#formMsg")){
+  if (!tanggal || tanggal < minAllowedDate) {
+    if ($("#formMsg")) {
       $("#formMsg").style.color = "var(--bad)";
       $("#formMsg").textContent = `Tanggal permintaan tidak boleh hari ini atau tanggal mundur. Minimal tanggal ${fmtShort(minAllowedDate)}.`;
     }
@@ -461,7 +485,7 @@ reqForm?.addEventListener("submit", async e => {
 
   const rows = unitRowsBody ? [...unitRowsBody.querySelectorAll("tr")] : [];
   const unitItems = [];
-  for(let i = 0; i < rows.length; i++){
+  for (let i = 0; i < rows.length; i++) {
     const tr = rows[i];
     const item = {
       noYonyou: (tr.querySelector(".u-yonyou")?.value || "").trim().toUpperCase(),
@@ -474,8 +498,8 @@ reqForm?.addEventListener("submit", async e => {
       jam: (tr.querySelector(".u-jam")?.value || "").trim(),
       catatan: (tr.querySelector(".u-cat")?.value || "").trim()
     };
-    if(!item.noYonyou || !item.unit || !item.operator || !(item.liter > 0) || !item.lokasi || !item.block || !item.jam){
-      if($("#formMsg")){
+    if (!item.noYonyou || !item.unit || !item.operator || !(item.liter > 0) || !item.lokasi || !item.block || !item.jam) {
+      if ($("#formMsg")) {
         $("#formMsg").style.color = "var(--bad)";
         $("#formMsg").textContent = `Lengkapi No. Yonyou dan data wajib pada baris unit ke-${i + 1}.`;
       }
@@ -484,8 +508,8 @@ reqForm?.addEventListener("submit", async e => {
     unitItems.push(item);
   }
 
-  if(!divisi || !asisten || !kontak || !shift){
-    if($("#formMsg")){
+  if (!divisi || !asisten || !kontak || !shift) {
+    if ($("#formMsg")) {
       $("#formMsg").style.color = "var(--bad)";
       $("#formMsg").textContent = "Lengkapi nomor kontak dan shift.";
     }
@@ -523,46 +547,45 @@ reqForm?.addEventListener("submit", async e => {
   });
 
   const btn = $("#btnSubmit");
-  if(btn) btn.disabled = true;
+  if (btn) btn.disabled = true;
   try {
     await batch.commit();
     state.lastSubmittedBatchId = batchId;
-    if($("#btnPrintLastBps")) $("#btnPrintLastBps").hidden = false;
+    if ($("#btnPrintLastBps")) $("#btnPrintLastBps").hidden = false;
 
     const totalL = unitItems.reduce((s, x) => s + x.liter, 0);
-    if($("#formMsg")){
+    if ($("#formMsg")) {
       $("#formMsg").style.color = "var(--ok)";
       $("#formMsg").textContent = `Terkirim ${unitItems.length} unit (${L(totalL)}) untuk ${asisten} · ${divisi}.`;
     }
-    if(unitRowsBody){
+    if (unitRowsBody) {
       unitRowsBody.innerHTML = "";
       createUnitRow();
     }
     toast(`${unitItems.length} permintaan unit berhasil dikirim`);
-  } catch(err){
-    if($("#formMsg")){
+  } catch (err) {
+    if ($("#formMsg")) {
       $("#formMsg").style.color = "var(--bad)";
       $("#formMsg").textContent = "Gagal menyimpan ke Firebase: " + err.message;
     }
   } finally {
-    if(btn) btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 });
 
 $("#btnPrintLastBps")?.addEventListener("click", () => {
-  if(!state.lastSubmittedBatchId) return;
+  if (!state.lastSubmittedBatchId) return;
   const items = requests.filter(r => r.batchId === state.lastSubmittedBatchId).sort(reqSort);
-  if(items.length) printBpsDocument(items);
+  if (items.length) printBpsDocument(items);
 });
 
-/* ---------- Recent List (Compact, di Bawah Form Permintaan) ---------- */
-function truckById(id){ return trucks.find(t => t.id === id); }
+function truckById(id) { return trucks.find(t => t.id === id); }
 
-function renderRecent(){
+function renderRecent() {
   const el = $("#recent");
-  if(!el) return;
-  const list = [...requests].sort((a,b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, 15);
-  if(!list.length){
+  if (!el) return;
+  const list = [...requests].sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, 15);
+  if (!list.length) {
     el.innerHTML = `<li class="empty" style="display:block">Belum ada permintaan masuk.</li>`;
     return;
   }
@@ -570,22 +593,21 @@ function renderRecent(){
     const t = truckById(r.truckId);
     const apChipClass = r.approvalStatus === "Disetujui" ? "st-Approved" : (r.approvalStatus === "Ditolak" ? "st-Ditolak" : "st-Pending");
     return `<li>
-      <span class="r1"><span class="mono">${esc(r.unit)}</span> · <span class="mono">${esc(r.noYonyou||"-")}</span> · ${esc(L(r.liter))}</span>
+      <span class="r1"><span class="mono">${esc(r.unit)}</span> · <span class="mono">${esc(r.noYonyou || "-")}</span> · ${esc(L(r.liter))}</span>
       <span style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
         <span class="chip ${apChipClass}">${esc(r.approvalStatus || "Menunggu")}</span>
         <span class="chip st-${esc(r.status)}">${esc(r.status)}</span>
         <button type="button" class="btn sm ghost" data-print-bps-batch="${esc(r.batchId || r.id)}">BPS</button>
       </span>
-      <span class="r2">${esc(fmtShort(r.tanggal))} · ${esc(r.shift)} ${esc(r.jam)} · <span class="loc">${esc(r.lokasi)}</span> ${esc(r.block)} · ${esc(r.asisten)} (${esc(r.divisi)})${t ? ` · <b>${esc(t.nomor)}</b>` : ""}${r.status==="Batal" && r.batalReason ? ` · <span style="color:var(--bad)">Batal: ${esc(r.batalReason)}</span>` : ""}</span>
+      <span class="r2">${esc(fmtShort(r.tanggal))} · ${esc(r.shift)} ${esc(r.jam)} · <span class="loc">${esc(r.lokasi)}</span> ${esc(r.block)} · ${esc(r.asisten)} (${esc(r.divisi)})${t ? ` · <b>${esc(t.nomor)}</b>` : ""}${r.status === "Batal" && r.batalReason ? ` · <span style="color:var(--bad)">Batal: ${esc(r.batalReason)}</span>` : ""}</span>
     </li>`;
   }).join("");
 }
 
-/* ---------- Pencatatan Log Pendistribusian Selesai & Pengurangan Muatan Aktual ---------- */
-async function markDistributionDone(reqId, actorLabel){
+async function markDistributionDone(reqId, actorLabel) {
   const r = requests.find(x => x.id === reqId);
-  if(!r) return;
-  if(r.status === "Selesai") return toast("Item ini sudah berstatus Selesai.");
+  if (!r) return;
+  if (r.status === "Selesai") return toast("Item ini sudah berstatus Selesai.");
 
   const nowIso = new Date().toISOString();
   const t = truckById(r.truckId);
@@ -620,7 +642,7 @@ async function markDistributionDone(reqId, actorLabel){
     completedAt: nowIso
   });
 
-  if(t && typeof t.muatanAktual === "number"){
+  if (t && typeof t.muatanAktual === "number") {
     const nextLoad = Math.max(0, Number(t.muatanAktual || 0) - qty);
     await updateDoc(doc(db, COL_TRUCKS, t.id), { muatanAktual: nextLoad });
   }
@@ -628,14 +650,13 @@ async function markDistributionDone(reqId, actorLabel){
   toast(`Unit ${r.unit} (${L(qty)}) ditandai Selesai & tercatat di Database Pendistribusian`);
 }
 
-/* ---------- Pembatalan Pendistribusian (Dengan Keterangan Wajib) ---------- */
-async function cancelDistribution(reqId, actorLabel){
+async function cancelDistribution(reqId, actorLabel) {
   const r = requests.find(x => x.id === reqId);
-  if(!r) return;
+  if (!r) return;
   const reason = window.prompt(`Masukkan keterangan pembatalan untuk unit ${r.unit} (${r.noYonyou || r.kode || r.id}):`);
-  if(reason === null) return;
+  if (reason === null) return;
   const cleanReason = reason.trim();
-  if(!cleanReason) return toast("Keterangan batal wajib diisi.");
+  if (!cleanReason) return toast("Keterangan batal wajib diisi.");
 
   await updateDoc(doc(db, COL_REQ, reqId), {
     status: "Batal",
@@ -648,22 +669,21 @@ async function cancelDistribution(reqId, actorLabel){
   toast(`Pendistribusian unit ${r.unit} dibatalkan`);
 }
 
-/* ---------- Top-Up Muatan Aktual Fuel Truck oleh Korlap ---------- */
-async function topUpTruck(truckId, actorLabel){
+async function topUpTruck(truckId, actorLabel) {
   const t = truckById(truckId);
-  if(!t) return;
+  if (!t) return;
   const curLoad = Number(t.muatanAktual ?? 0);
   const kap = Number(t.kapasitas || 0);
   const addStr = window.prompt(
     `Top-Up Muatan Fuel Truck ${t.nomor}\nKapasitas Tangki: ${L(kap)}\nMuatan Aktual Saat Ini: ${L(curLoad)}\n\nMasukkan jumlah Liter Top-Up (atau angka total muatan baru diawali "="):`
   );
-  if(addStr === null) return;
+  if (addStr === null) return;
   const trimmed = addStr.trim();
-  if(!trimmed) return;
+  if (!trimmed) return;
 
   let nextLoad = trimmed.startsWith("=") ? Number(trimmed.slice(1)) : (curLoad + Number(trimmed));
-  if(!Number.isFinite(nextLoad) || nextLoad < 0) return toast("Nilai liter top-up tidak valid.");
-  if(kap > 0 && nextLoad > kap) return toast(`Muatan (${L(nextLoad)}) melebihi kapasitas tangki (${L(kap)}).`);
+  if (!Number.isFinite(nextLoad) || nextLoad < 0) return toast("Nilai liter top-up tidak valid.");
+  if (kap > 0 && nextLoad > kap) return toast(`Muatan (${L(nextLoad)}) melebihi kapasitas tangki (${L(kap)}).`);
 
   await updateDoc(doc(db, COL_TRUCKS, t.id), {
     muatanAktual: nextLoad,
@@ -673,17 +693,16 @@ async function topUpTruck(truckId, actorLabel){
   toast(`Muatan aktual ${t.nomor} diperbarui menjadi ${L(nextLoad)}`);
 }
 
-/* ---------- Route Content (Untuk Korlap Login) ---------- */
 const rDate = $("#r-date");
-if(rDate){
+if (rDate) {
   rDate.value = state.date;
   rDate.addEventListener("change", () => { state.date = rDate.value || tomorrow(); renderKorlapProtectedTab("rute"); });
 }
 $("#seg-rshift")?.addEventListener("change", e => {
-  if(e.target?.value){ state.shift = e.target.value; renderKorlapProtectedTab("rute"); }
+  if (e.target?.value) { state.shift = e.target.value; renderKorlapProtectedTab("rute"); }
 });
 
-function dayReqs(includeBatal){
+function dayReqs(includeBatal) {
   return requests.filter(r =>
     r.tanggal === state.date &&
     (state.shift === "Semua" || r.shift === state.shift) &&
@@ -691,31 +710,31 @@ function dayReqs(includeBatal){
   );
 }
 const usable = t => t.status !== "Perbaikan";
-function totalPlannedLoad(tid, shift){
-  return requests.filter(r => r.tanggal===state.date && r.truckId===tid && r.status!=="Batal" && (!shift || r.shift===shift))
-    .reduce((s,r) => s + Number(r.liter||0), 0);
+function totalPlannedLoad(tid, shift) {
+  return requests.filter(r => r.tanggal === state.date && r.truckId === tid && r.status !== "Batal" && (!shift || r.shift === shift))
+    .reduce((s, r) => s + Number(r.liter || 0), 0);
 }
 
-function canApproveItem(reqItem, activeAcc){
-  if(!activeAcc || !reqItem) return false;
+function canApproveItem(reqItem, activeAcc) {
+  if (!activeAcc || !reqItem) return false;
   return String(activeAcc.divisi || "").trim().toLowerCase() === String(reqItem.divisi || "").trim().toLowerCase();
 }
 
-function resolveApproverName(reqItem){
+function resolveApproverName(reqItem) {
   const activeAcc = getActiveApprover();
-  if(activeAcc && activeAcc.approverNama) return activeAcc.approverNama;
+  if (activeAcc && activeAcc.approverNama) return activeAcc.approverNama;
   const ap = reqItem ? getApprovalByDivisi(reqItem.divisi) : null;
-  if(ap && ap.approverNama) return ap.approverNama;
-  if(reqItem && reqItem.approverNama) return reqItem.approverNama;
+  if (ap && ap.approverNama) return ap.approverNama;
+  if (reqItem && reqItem.approverNama) return reqItem.approverNama;
   return "Approver Divisi";
 }
 
-async function setApproval(reqId, approvalStatus, requireSession = false){
+async function setApproval(reqId, approvalStatus, requireSession = false) {
   const r = requests.find(x => x.id === reqId);
-  if(requireSession){
+  if (requireSession) {
     const activeAcc = getActiveApprover();
-    if(!activeAcc) return toast("Silakan login akun approver terlebih dahulu.");
-    if(!canApproveItem(r, activeAcc)){
+    if (!activeAcc) return toast("Silakan login akun approver terlebih dahulu.");
+    if (!canApproveItem(r, activeAcc)) {
       return toast(`Akun Anda (${activeAcc.divisi}) tidak berwenang untuk divisi ${r?.divisi || "-"}.`);
     }
   }
@@ -728,14 +747,14 @@ async function setApproval(reqId, approvalStatus, requireSession = false){
   toast(`Status approval diubah ke ${approvalStatus} (${actorName})`);
 }
 
-async function bulkSetApproval(reqIds, approvalStatus, requireSession = false){
-  if(!reqIds.length) return;
+async function bulkSetApproval(reqIds, approvalStatus, requireSession = false) {
+  if (!reqIds.length) return;
   const activeAcc = getActiveApprover();
-  if(requireSession && !activeAcc) return toast("Silakan login akun approver terlebih dahulu.");
+  if (requireSession && !activeAcc) return toast("Silakan login akun approver terlebih dahulu.");
   const validIds = requireSession
     ? reqIds.filter(id => canApproveItem(requests.find(x => x.id === id), activeAcc))
     : reqIds;
-  if(!validIds.length) return toast("Tidak ada item yang sesuai divisi akun Anda.");
+  if (!validIds.length) return toast("Tidak ada item yang sesuai divisi akun Anda.");
 
   const batch = writeBatch(db);
   const nowIso = new Date().toISOString();
@@ -751,18 +770,18 @@ async function bulkSetApproval(reqIds, approvalStatus, requireSession = false){
   toast(`${validIds.length} item diupdate ke "${approvalStatus}"`);
 }
 
-function buildApprovalLink(items){
+function buildApprovalLink(items) {
   const codes = items.map(r => r.kode || r.id).filter(Boolean);
   const base = `${location.origin}${location.pathname}`;
   return `${base}#approval?codes=${encodeURIComponent(codes.join(","))}`;
 }
 
-function buildDriverDailyLink(truckId, dateStr){
+function buildDriverDailyLink(truckId, dateStr) {
   const base = `${location.origin}${location.pathname}`;
   return `${base}#driver?date=${encodeURIComponent(dateStr)}&truck=${encodeURIComponent(truckId)}`;
 }
 
-function buildApprovalRecapMessage(items, link){
+function buildApprovalRecapMessage(items, link) {
   const first = items[0] || {};
   const divisi = first.divisi || "-";
   const ap = getApprovalByDivisi(divisi);
@@ -790,8 +809,8 @@ function buildApprovalRecapMessage(items, link){
   return lines.join("\n");
 }
 
-function generateApprovalShare(items){
-  if(!items.length) return toast("Pilih minimal 1 permintaan untuk diajukan approval.");
+function generateApprovalShare(items) {
+  if (!items.length) return toast("Pilih minimal 1 permintaan untuk diajukan approval.");
   const first = items[0];
   const ap = getApprovalByDivisi(first.divisi);
   const link = buildApprovalLink(items);
@@ -809,13 +828,13 @@ function generateApprovalShare(items){
   toast(`Link & rekap disiapkan untuk ${items.length} unit`);
 }
 
-function renderApprovalShareBox(){
+function renderApprovalShareBox() {
   const box = $("#approvalShareBox");
-  if(!box) return;
+  if (!box) return;
   const live = dayReqs(false).sort(reqSort);
   const selectedItems = live.filter(r => state.selectedReqIds.has(r.id));
 
-  if(!state.lastShareLink && !selectedItems.length){
+  if (!state.lastShareLink && !selectedItems.length) {
     box.innerHTML = "";
     return;
   }
@@ -847,35 +866,35 @@ function renderApprovalShareBox(){
   `;
 }
 
-async function assign(reqId, truckId){
+async function assign(reqId, truckId) {
   const r = requests.find(x => x.id === reqId);
-  if(!r) return;
-  if(!truckId){
-    await updateDoc(doc(db, COL_REQ, reqId), { truckId:"", status:"Menunggu", urutan:0 });
+  if (!r) return;
+  if (!truckId) {
+    await updateDoc(doc(db, COL_REQ, reqId), { truckId: "", status: "Menunggu", urutan: 0 });
     return;
   }
-  const max = requests.filter(x => x.tanggal===r.tanggal && x.truckId===truckId && x.shift===r.shift)
-    .reduce((m,x) => Math.max(m, x.urutan||0), 0);
-  await updateDoc(doc(db, COL_REQ, reqId), { truckId, status:"Dijadwalkan", urutan:max+1 });
+  const max = requests.filter(x => x.tanggal === r.tanggal && x.truckId === truckId && x.shift === r.shift)
+    .reduce((m, x) => Math.max(m, x.urutan || 0), 0);
+  await updateDoc(doc(db, COL_REQ, reqId), { truckId, status: "Dijadwalkan", urutan: max + 1 });
 }
 
-async function autoRoute(){
+async function autoRoute() {
   const pool = trucks.filter(usable);
-  if(!pool.length) return toast("Tambahkan fuel truck berstatus Aktif/Standby terlebih dahulu.");
+  if (!pool.length) return toast("Tambahkan fuel truck berstatus Aktif/Standby terlebih dahulu.");
   const pending = dayReqs(false).filter(r => (!r.truckId || !truckById(r.truckId)) && r.approvalStatus !== "Ditolak").sort(reqSort);
-  if(!pending.length) return toast("Tidak ada permintaan yang perlu diatur rutenya.");
+  if (!pending.length) return toast("Tidak ada permintaan yang perlu diatur rutenya.");
 
   const load = {};
-  const key = (t,s) => t + "|" + s;
-  pool.forEach(t => SHIFTS.forEach(s => { load[key(t.id,s)] = totalPlannedLoad(t.id, s); }));
+  const key = (t, s) => t + "|" + s;
+  pool.forEach(t => SHIFTS.forEach(s => { load[key(t.id, s)] = totalPlannedLoad(t.id, s); }));
 
   const plan = [];
-  for(const r of pending){
+  for (const r of pending) {
     const need = Number(r.liter || 0);
     const fits = pool.filter(t => (Number(t.kapasitas) || Infinity) - load[key(t.id, r.shift)] >= need);
-    if(!fits.length) continue;
+    if (!fits.length) continue;
     const pref = a => (a.area === r.lokasi ? 0 : !a.area ? 1 : 2) + (a.status === "Standby" ? 0.5 : 0);
-    fits.sort((a,b) => pref(a)-pref(b) || load[key(a.id,r.shift)] - load[key(b.id,r.shift)]);
+    fits.sort((a, b) => pref(a) - pref(b) || load[key(a.id, r.shift)] - load[key(b.id, r.shift)]);
     const chosen = fits[0];
     load[key(chosen.id, r.shift)] += need;
     plan.push([r, chosen.id]);
@@ -883,14 +902,14 @@ async function autoRoute(){
 
   const batch = writeBatch(db);
   const groups = {};
-  plan.forEach(([r, tid]) => { (groups[key(tid, r.shift)] ||= { tid, shift:r.shift, add:[] }).add.push(r); });
+  plan.forEach(([r, tid]) => { (groups[key(tid, r.shift)] ||= { tid, shift: r.shift, add: [] }).add.push(r); });
   Object.values(groups).forEach(g => {
-    const existing = requests.filter(x => x.tanggal===state.date && x.truckId===g.tid && x.shift===g.shift && x.status!=="Batal");
-    const all = [...existing.map(x => ({...x})), ...g.add.map(x => ({...x, _new:true}))].sort(reqSort);
+    const existing = requests.filter(x => x.tanggal === state.date && x.truckId === g.tid && x.shift === g.shift && x.status !== "Batal");
+    const all = [...existing.map(x => ({ ...x })), ...g.add.map(x => ({ ...x, _new: true }))].sort(reqSort);
     all.forEach((x, i) => {
       const ref = doc(db, COL_REQ, x.id);
-      if(x._new) batch.update(ref, { truckId:g.tid, status:"Dijadwalkan", urutan:i+1 });
-      else if((x.urutan||0) !== i+1) batch.update(ref, { urutan:i+1 });
+      if (x._new) batch.update(ref, { truckId: g.tid, status: "Dijadwalkan", urutan: i + 1 });
+      else if ((x.urutan || 0) !== i + 1) batch.update(ref, { urutan: i + 1 });
     });
   });
   await batch.commit();
@@ -898,30 +917,30 @@ async function autoRoute(){
 }
 $("#btnAuto")?.addEventListener("click", autoRoute);
 
-function workOrderText(t, stops){
-  const est = stops.filter(r => r.status !== "Selesai").reduce((s,r) => s + Number(r.liter||0), 0);
+function workOrderText(t, stops) {
+  const est = stops.filter(r => r.status !== "Selesai").reduce((s, r) => s + Number(r.liter || 0), 0);
   const muatan = Number(t.muatanAktual ?? 0);
   const driverLink = buildDriverDailyLink(t.id, state.date);
   const lines = [
     "PERINTAH KERJA FUEL TRUCK",
-    `${t.nomor}${t.plat ? " ("+t.plat+")" : ""} · Driver: ${t.driver} ${t.hp || ""}`,
-    `Tanggal: ${fmtDate(state.date)}${state.shift!=="Semua" ? " · Shift "+state.shift : ""}`,
+    `${t.nomor}${t.plat ? " (" + t.plat + ")" : ""} · Driver: ${t.driver} ${t.hp || ""}`,
+    `Tanggal: ${fmtDate(state.date)}${state.shift !== "Semua" ? " · Shift " + state.shift : ""}`,
     `Kapasitas: ${L(t.kapasitas)} · Muatan Aktual: ${L(muatan)} · Estimasi Pendistribusian: ${L(est)} (${stops.length} titik)`,
     `Link Update Driver (${state.date}): ${driverLink}`,
     ""
   ];
-  stops.forEach((r,i) => {
-    lines.push(`${i+1}. [${r.shift}] ${r.jam} | Yonyou: ${r.noYonyou || "-"} | ${r.lokasi} · Block ${r.block} | Unit ${r.unit} | ${L(r.liter)} (${r.status})`);
+  stops.forEach((r, i) => {
+    lines.push(`${i + 1}. [${r.shift}] ${r.jam} | Yonyou: ${r.noYonyou || "-"} | ${r.lokasi} · Block ${r.block} | Unit ${r.unit} | ${L(r.liter)} (${r.status})`);
     lines.push(`   Op: ${r.operator} · Asisten: ${r.asisten} (${r.divisi}) ${r.kontak} · Approval: ${r.approvalStatus || "-"}`);
   });
   return lines.join("\n");
 }
 
-function printWorkOrderDocument(t, stops){
-  const est = stops.filter(r => r.status !== "Selesai").reduce((s,r) => s + Number(r.liter||0), 0);
+function printWorkOrderDocument(t, stops) {
+  const est = stops.filter(r => r.status !== "Selesai").reduce((s, r) => s + Number(r.liter || 0), 0);
   const muatan = Number(t.muatanAktual ?? 0);
   const w = window.open("", "_blank", "width=920,height=720");
-  if(!w) return toast("Izinkan pop-up browser untuk mencetak perintah kerja.");
+  if (!w) return toast("Izinkan pop-up browser untuk mencetak perintah kerja.");
 
   const rowsHtml = stops.map((r, i) => `
     <tr>
@@ -932,7 +951,7 @@ function printWorkOrderDocument(t, stops){
       <td><b>${esc(r.unit)}</b><br><small>${esc(r.jenisUnit || "-")}</small></td>
       <td>${esc(r.operator)}</td>
       <td>${esc(r.asisten)}<br><small>${esc(r.divisi)}</small></td>
-      <td style="text-align:right"><b>${Number(r.liter||0).toLocaleString("id-ID")}</b></td>
+      <td style="text-align:right"><b>${Number(r.liter || 0).toLocaleString("id-ID")}</b></td>
       <td>${esc(r.status)}</td>
       <td></td>
     </tr>
@@ -1006,19 +1025,19 @@ function printWorkOrderDocument(t, stops){
   w.document.close();
 }
 
-function printBpsDocument(items){
-  if(!items || !items.length) return;
+function printBpsDocument(items) {
+  if (!items || !items.length) return;
   const first = items[0];
   const ap = getApprovalByDivisi(first.divisi);
   const totalLiter = items.reduce((s, r) => s + Number(r.liter || 0), 0);
   const w = window.open("", "_blank", "width=920,height=740");
-  if(!w) return toast("Izinkan pop-up browser untuk mencetak BPS.");
+  if (!w) return toast("Izinkan pop-up browser untuk mencetak BPS.");
 
   const minRows = Math.max(5, items.length);
   let rowsHtml = "";
-  for(let i = 0; i < minRows; i++){
+  for (let i = 0; i < minRows; i++) {
     const r = items[i];
-    if(r){
+    if (r) {
       rowsHtml += `
         <tr>
           <td style="text-align:center">${i + 1}</td>
@@ -1131,16 +1150,1131 @@ function printBpsDocument(items){
   w.document.close();
 }
 
-function truckOptions(sel, r){
+function truckOptions(sel, r) {
   return `<option value="">— pilih fuel truck —</option>` + trucks.filter(usable).map(t => {
-    const sisa = (Number(t.kapasitas)||0) - totalPlannedLoad(t.id, r.shift);
-    return `<option value="${esc(t.id)}" ${t.id===sel?"selected":""}>${esc(t.nomor)} · ${esc(t.driver)} · sisa kap ${esc(L(sisa))}</option>`;
+    const sisa = (Number(t.kapasitas) || 0) - totalPlannedLoad(t.id, r.shift);
+    return `<option value="${esc(t.id)}" ${t.id === sel ? "selected" : ""}>${esc(t.nomor)} · ${esc(t.driver)} · sisa kap ${esc(L(sisa))}</option>`;
   }).join("");
 }
 
-function renderRouteContent(activeKl){
-  if($("#dateLabel")){
-    $("#dateLabel").textContent = `${fmtDate(state.date)} (${state.shift==="Semua" ? "semua shift" : "shift " + state.shift}) · Korlap: ${activeKl.nama}`;
+function renderRouteContent(activeKl) {
+  if ($("#dateLabel")) {
+    $("#dateLabel").textContent = `${fmtDate(state.date)} (${state.shift === "Semua" ? "semua shift" : "shift " + state.shift}) · Korlap: ${activeKl.nama}`;
   }
   const all = dayReqs(true);
-  const live = all.filter(r => r.status !==
+  const live = all.filter(r => r.status !== "Batal");
+  const un = live.filter(r => !r.truckId || !truckById(r.truckId)).sort(reqSort);
+  const done = live.filter(r => r.status === "Selesai");
+
+  if ($("#stats")) {
+    $("#stats").innerHTML = `
+      <div class="stat"><span class="label">Permintaan Aktif</span><b>${live.length}</b></div>
+      <div class="stat"><span class="label">Total Liter</span><b>${esc(L(live.reduce((s, r) => s + Number(r.liter || 0), 0)))}</b></div>
+      <div class="stat ${un.length ? "alert" : ""}"><span class="label">Belum dijadwalkan</span><b>${un.length}</b></div>
+      <div class="stat"><span class="label">Selesai diisi</span><b>${done.length}</b></div>
+    `;
+  }
+
+  renderApprovalShareBox();
+
+  if ($("#unassigned")) {
+    if (!un.length) {
+      $("#unassigned").innerHTML = `<div class="empty">Tidak ada permintaan yang menunggu penjadwalan untuk filter ini.</div>`;
+    } else {
+      $("#unassigned").innerHTML = `<div class="tablewrap"><table>
+        <thead><tr>
+          <th style="width:32px"><input type="checkbox" id="chkAllUnassigned"></th>
+          <th>No. Yonyou</th><th>Shift · Jam</th><th>Lokasi · Block</th><th>Unit</th><th style="text-align:right">Liter</th><th>Asisten &amp; Divisi</th><th>Approval</th><th>Aksi</th><th>Fuel Truck</th>
+        </tr></thead>
+        <tbody>${un.map(r => {
+          const checked = state.selectedReqIds.has(r.id) ? "checked" : "";
+          return `<tr>
+            <td><input type="checkbox" data-pick-req="${esc(r.id)}" ${checked}></td>
+            <td class="mono"><b>${esc(r.noYonyou || "-")}</b></td>
+            <td><b>${esc(r.shift)}</b><br><span class="mono">${esc(r.jam)}</span></td>
+            <td><span class="loc">${esc(r.lokasi)}</span> <span class="mono">${esc(r.block)}</span></td>
+            <td class="mono"><b>${esc(r.unit)}</b><br><span class="muted">Op: ${esc(r.operator)}</span></td>
+            <td class="num">${esc(L(r.liter))}</td>
+            <td><b>${esc(r.asisten)}</b><br><span class="muted">${esc(r.divisi)}</span></td>
+            <td><span class="chip ${r.approvalStatus === "Disetujui" ? "st-Approved" : (r.approvalStatus === "Ditolak" ? "st-Ditolak" : "st-Pending")}">${esc(r.approvalStatus || "Menunggu Approval")}</span></td>
+            <td style="white-space:nowrap">
+              <button type="button" class="btn sm" data-share-single="${esc(r.id)}">Link &amp; WA</button>
+              <button type="button" class="btn sm ghost" data-print-bps-single="${esc(r.id)}">BPS</button>
+              <button type="button" class="btn sm ghost danger" data-cancel-req="${esc(r.id)}">Batal</button>
+            </td>
+            <td><select data-assign="${esc(r.id)}">${truckOptions("", r)}</select></td>
+          </tr>`;
+        }).join("")}</tbody></table></div>`;
+    }
+  }
+
+  const cards = [];
+  const idle = [];
+  const broken = [];
+
+  trucks.forEach(t => {
+    if (t.status === "Perbaikan") broken.push(t);
+    const stops = live.filter(r => r.truckId === t.id).sort(stopSort);
+    const kap = Number(t.kapasitas) || 0;
+    const muatanAktual = Number(t.muatanAktual ?? 0);
+    const estDist = stops.filter(r => r.status !== "Selesai").reduce((a, r) => a + Number(r.liter || 0), 0);
+    const overActual = estDist > muatanAktual;
+    const pct = kap ? Math.min(100, Math.round(muatanAktual / kap * 100)) : 0;
+    const txt = workOrderText(t, stops);
+    const wa = waNum(t.hp);
+    const dLink = buildDriverDailyLink(t.id, state.date);
+
+    if (!stops.length && usable(t)) idle.push(t);
+    if (!stops.length && !usable(t)) return;
+
+    cards.push(`<article class="truck">
+      <div class="truck-head">
+        <span class="ftno">${esc(t.nomor)}</span>
+        <div class="drv"><b>${esc(t.driver)}</b><span>${esc(t.hp)}${t.plat ? " · " + esc(t.plat) : ""}</span></div>
+        <span class="chip st-${esc(t.status || "Aktif")}">${esc(t.status || "Aktif")}</span>
+        <div class="gauge">
+          <div class="bar"><i class="${muatanAktual > kap && kap ? "over" : ""}" style="width:${pct}%"></i></div>
+          <div class="txt"><span>Stok tangki ${esc(L(muatanAktual))}</span><span>Kapasitas ${kap ? esc(L(kap)) : "-"}</span></div>
+        </div>
+      </div>
+
+      <div class="fuel-metrics">
+        <div class="fuel-metric"><span>Kapasitas</span><b>${esc(L(kap))}</b></div>
+        <div class="fuel-metric"><span>Muatan Aktual</span><b>${esc(L(muatanAktual))}</b></div>
+        <div class="fuel-metric ${overActual ? "warn" : ""}"><span>Estimasi Distribusi</span><b>${esc(L(estDist))}</b></div>
+      </div>
+
+      <ol class="stops">${stops.map((r, i) => `
+        <li class="${r.status === "Selesai" ? "done" : ""}">
+          <span class="no">${i + 1}</span>
+          <div>
+            <div class="s1"><span class="jam">${esc(r.jam)}</span><span class="loc">${esc(r.lokasi)}</span><span class="mono">Block ${esc(r.block)}</span><span class="mono"><b>${esc(r.unit)}</b></span><span class="mono" style="font-size:11px">[${esc(r.noYonyou || "-")}]</span><span class="lit">${esc(L(r.liter))}</span></div>
+            <div class="s2">Op <b>${esc(r.operator)}</b> · ${esc(r.asisten)} (${esc(r.divisi)}) · <span class="chip ${r.approvalStatus === "Disetujui" ? "st-Approved" : "st-Pending"}">${esc(r.approvalStatus || "Menunggu Approval")}</span></div>
+          </div>
+          <div class="stop-act">
+            <button type="button" class="btn sm ghost" data-unassign="${esc(r.id)}">Lepas</button>
+            <button type="button" class="btn sm ghost danger" data-cancel-req="${esc(r.id)}">Batal</button>
+            ${r.status === "Selesai"
+              ? `<span class="chip st-Selesai">✓ Selesai</span>`
+              : `<button type="button" class="btn sm" data-done-korlap="${esc(r.id)}">Selesai</button>`
+            }
+          </div>
+        </li>`).join("")}</ol>
+
+      <div class="truck-foot" style="flex-wrap:wrap">
+        <button type="button" class="btn primary sm" data-topup-truck="${esc(t.id)}">Top-Up Muatan</button>
+        <button type="button" class="btn sm" data-print-wo="${esc(t.id)}">Print Perintah Kerja</button>
+        <button type="button" class="btn sm" data-copy="${esc(t.id)}">Salin teks</button>
+        <button type="button" class="btn sm ghost" data-copy-driver-link="${esc(dLink)}">Link Driver (${esc(fmtShort(state.date))})</button>
+        ${wa ? `<a class="btn sm" href="https://wa.me/${esc(wa)}?text=${esc(encodeURIComponent(txt))}" target="_blank" rel="noopener">Kirim WA driver</a>` : ""}
+      </div>
+    </article>`);
+  });
+
+  if ($("#routeCards")) $("#routeCards").innerHTML = cards.join("") || `<div class="empty">Belum ada rute aktif untuk tanggal ini.</div>`;
+  if ($("#idleTrucks")) {
+    const parts = [];
+    if (idle.length) parts.push("Tersedia tanpa rute: " + idle.map(t => `<b>${esc(t.nomor)}</b> (${esc(t.driver)})`).join(", "));
+    if (broken.length) parts.push("Perbaikan / Workshop: " + broken.map(t => `<b>${esc(t.nomor)}</b> (masuk: ${esc(fmtShort(t.workshopDate))}${t.workshopNote ? " · " + esc(t.workshopNote) : ""})`).join(", "));
+    $("#idleTrucks").innerHTML = parts.join(" &nbsp;|&nbsp; ");
+  }
+  window.__wo = Object.fromEntries(trucks.map(t => [t.id, () => workOrderText(t, live.filter(r => r.truckId === t.id).sort(stopSort))]));
+  window.__woStops = Object.fromEntries(trucks.map(t => [t.id, live.filter(r => r.truckId === t.id).sort(stopSort)]));
+}
+
+function renderDriverView() {
+  const view = $("#view-driver");
+  if (!view) return;
+
+  if (!isDbReady && !requests.length && !trucks.length) {
+    view.innerHTML = `<div class="panel"><div class="empty">Memuat data perintah kerja driver…</div></div>`;
+    return;
+  }
+
+  const { truckParam } = parseHashRoute();
+  const focusDate = state.driverDate || today();
+  const activeDriver = getActiveDriver();
+
+  if (!activeDriver) {
+    const truckOpts = trucks.map(t =>
+      `<option value="${esc(t.id)}" ${t.id.toLowerCase() === truckParam.toLowerCase() ? "selected" : ""}>${esc(t.nomor)} — ${esc(t.driver)}</option>`
+    ).join("");
+
+    view.innerHTML = `
+      <div class="panel" style="max-width:440px;margin:20px auto">
+        <h2>Login Akun Driver Fuel Truck</h2>
+        <p class="sub">Fokus Perintah Harian Tanggal: <b>${esc(fmtDate(focusDate))}</b></p>
+        <form id="driverLoginForm" style="display:grid;gap:12px">
+          <div class="field">
+            <label for="login-dr-truck">Pilih Fuel Truck <span class="req">*</span></label>
+            <select id="login-dr-truck" required>
+              <option value="">— pilih fuel truck —</option>
+              ${truckOpts}
+            </select>
+          </div>
+          <div class="field">
+            <label for="login-dr-user">Username Driver <span class="req">*</span></label>
+            <input id="login-dr-user" class="mono" placeholder="Username driver" required>
+          </div>
+          <div class="field">
+            <label for="login-dr-pin">PIN / Password <span class="req">*</span></label>
+            <input id="login-dr-pin" type="password" class="mono" placeholder="PIN driver" required>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="submit" class="btn primary">Masuk Perintah Harian</button>
+            <span class="note" id="loginDrMsg" style="color:var(--bad)"></span>
+          </div>
+        </form>
+      </div>
+    `;
+    return;
+  }
+
+  const t = truckById(activeDriver.truckId) || activeDriver;
+  const dailyStops = requests
+    .filter(r => r.tanggal === focusDate && r.truckId === t.id && r.status !== "Batal")
+    .sort(stopSort);
+
+  const muatanAktual = Number(t.muatanAktual ?? 0);
+  const estSisa = dailyStops.filter(r => r.status !== "Selesai").reduce((s, r) => s + Number(r.liter || 0), 0);
+  const doneCount = dailyStops.filter(r => r.status === "Selesai").length;
+
+  view.innerHTML = `
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0 0 4px">Perintah Kerja Harian Driver · ${esc(t.nomor)}</h2>
+          <div class="muted">Tanggal Fokus: <b>${esc(fmtDate(focusDate))}</b> · Driver: <b>${esc(t.driver)}</b> · Selesai: <b>${doneCount}/${dailyStops.length}</b> titik</div>
+        </div>
+        <button type="button" class="btn sm ghost" id="btnLogoutDriver">Keluar Akun Driver</button>
+      </div>
+
+      <div class="fuel-metrics" style="margin-top:12px">
+        <div class="fuel-metric"><span>Kapasitas Tangki</span><b>${esc(L(t.kapasitas))}</b></div>
+        <div class="fuel-metric"><span>Muatan Aktual</span><b>${esc(L(muatanAktual))}</b></div>
+        <div class="fuel-metric"><span>Estimasi Sisa Distribusi</span><b>${esc(L(estSisa))}</b></div>
+      </div>
+
+      ${!dailyStops.length
+        ? `<div class="empty" style="margin-top:12px">Tidak ada titik pengisian untuk tanggal <b>${esc(fmtDate(focusDate))}</b> pada unit ${esc(t.nomor)}.</div>`
+        : `<div class="tablewrap" style="margin-top:12px"><table>
+            <thead>
+              <tr>
+                <th>No</th><th>Shift · Jam</th><th>No. Yonyou</th><th>Lokasi · Block</th><th>Unit &amp; Operator</th><th style="text-align:right">Liter</th><th>Status</th><th>Update</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${dailyStops.map((r, idx) => `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td><b>${esc(r.shift)}</b> <span class="mono">${esc(r.jam)}</span></td>
+                  <td class="mono">${esc(r.noYonyou || "-")}</td>
+                  <td><span class="loc">${esc(r.lokasi)}</span> <span class="mono">${esc(r.block)}</span></td>
+                  <td class="mono"><b>${esc(r.unit)}</b><br><span class="muted">Op: ${esc(r.operator)}</span></td>
+                  <td class="num"><b>${esc(L(r.liter))}</b></td>
+                  <td><span class="chip st-${esc(r.status)}">${esc(r.status)}</span></td>
+                  <td>
+                    ${r.status === "Selesai"
+                      ? `<span class="muted">Tercatat (${esc(r.completedBy || "Driver")})</span>`
+                      : `<button type="button" class="btn primary sm" data-done-driver="${esc(r.id)}">Tandai Selesai</button>`
+                    }
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table></div>`
+      }
+    </div>
+  `;
+}
+
+function getTargetedApprovalItems() {
+  if (!isDbReady && !requests.length) return [];
+  const { codesParam, batchParam, divParam } = parseHashRoute();
+  if (codesParam.length) {
+    const setCodes = new Set(codesParam.map(c => c.toUpperCase()));
+    return requests.filter(r =>
+      setCodes.has(String(r.kode || "").trim().toUpperCase()) ||
+      setCodes.has(String(r.id || "").trim().toUpperCase())
+    ).sort(reqSort);
+  }
+  if (batchParam) {
+    return requests.filter(r => String(r.batchId || "").trim() === batchParam).sort(reqSort);
+  }
+  if (divParam) {
+    return requests.filter(r => (r.divisi || "").toLowerCase() === divParam.toLowerCase()).sort(reqSort);
+  }
+  const activeAcc = getActiveApprover();
+  if (activeAcc) {
+    return requests.filter(r => canApproveItem(r, activeAcc) && (r.approvalStatus || "Menunggu Approval") === "Menunggu Approval").sort(reqSort);
+  }
+  return requests.filter(r => (r.approvalStatus || "Menunggu Approval") === "Menunggu Approval").sort(reqSort);
+}
+
+function renderApprovalView() {
+  const view = $("#view-approval");
+  if (!view) return;
+
+  if (!isDbReady && !requests.length) {
+    view.innerHTML = `<div class="card" style="padding:16px"><div class="empty">Memuat data dari Firebase…</div></div>`;
+    return;
+  }
+
+  const { codesParam, batchParam, divParam } = parseHashRoute();
+  const items = getTargetedApprovalItems();
+  const first = items[0] || {};
+  const suggestedDiv = divParam || first.divisi || "";
+  const activeAcc = getActiveApprover();
+
+  if (!activeAcc) {
+    const divOptions = approvals.map(a =>
+      `<option value="${esc(a.id)}" ${a.divisi.toLowerCase() === suggestedDiv.toLowerCase() ? "selected" : ""}>${esc(a.divisi)} — ${esc(a.approverNama)}</option>`
+    ).join("");
+
+    view.innerHTML = `
+      <div class="panel" style="max-width:460px;margin:20px auto">
+        <h2>Login Akun Approver Divisi</h2>
+        <p class="sub">Masuk dengan akun approver divisi untuk melihat dan menyetujui permintaan BBM (${items.length} item pada tautan ini).</p>
+        ${!approvals.length
+          ? `<div class="empty">Belum ada akun approver terdaftar di database. Hubungi admin warehouse.</div>`
+          : `<form id="approverLoginForm" style="display:grid;gap:12px">
+              <div class="field">
+                <label for="login-ap-id">Akun Divisi / Approver <span class="req">*</span></label>
+                <select id="login-ap-id" required>
+                  <option value="">— pilih divisi &amp; approver —</option>
+                  ${divOptions}
+                </select>
+              </div>
+              <div class="field">
+                <label for="login-ap-user">Username / ID Akun <span class="req">*</span></label>
+                <input id="login-ap-user" class="mono" placeholder="Masukkan username approver" required>
+              </div>
+              <div class="field">
+                <label for="login-ap-pin">PIN / Password <span class="req">*</span></label>
+                <input id="login-ap-pin" type="password" class="mono" placeholder="Masukkan PIN / password" required>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <button type="submit" class="btn primary">Login Approver</button>
+                <span class="note" id="loginApMsg" style="color:var(--bad)"></span>
+              </div>
+            </form>`
+        }
+      </div>
+    `;
+    return;
+  }
+
+  const authorizedItems = items.filter(r => canApproveItem(r, activeAcc));
+  const validAuthorizedIds = new Set(authorizedItems.map(r => r.id));
+  state.approvalSelectedIds = new Set([...state.approvalSelectedIds].filter(id => validAuthorizedIds.has(id)));
+
+  const totalLiter = authorizedItems.reduce((s, r) => s + Number(r.liter || 0), 0);
+  const pickedIds = authorizedItems.filter(r => state.approvalSelectedIds.has(r.id)).map(r => r.id);
+  const allAuthorizedIds = authorizedItems.map(r => r.id);
+
+  let modeLabel = `Antrean Divisi ${activeAcc.divisi}`;
+  if (codesParam.length) modeLabel = `Link Khusus (${authorizedItems.length} item divisi Anda)`;
+  else if (batchParam) modeLabel = `Paket Batch: ${batchParam}`;
+  else if (divParam) modeLabel = `Divisi: ${divParam}`;
+
+  view.innerHTML = `
+    <div class="card" style="padding:16px">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px">
+        <div>
+          <h2 style="margin:0 0 4px">Persetujuan Permintaan BBM</h2>
+          <div class="muted">
+            Mode: <b>${esc(modeLabel)}</b> · Total Volume: <span class="mono"><b>${esc(L(totalLiter))}</b></span> (${authorizedItems.length} baris)
+          </div>
+          <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <span class="chip st-Approved">Akun: ${esc(activeAcc.approverNama)} · Divisi ${esc(activeAcc.divisi)}</span>
+            <button type="button" class="btn sm ghost" id="btnLogoutApprover">Keluar Akun</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <button type="button" class="btn primary sm" id="btnApprovePicked" data-ids="${esc(pickedIds.join(","))}" ${!pickedIds.length ? "disabled" : ""}>Setujui Terpilih (${pickedIds.length})</button>
+          <button type="button" class="btn sm ghost danger" id="btnRejectPicked" data-ids="${esc(pickedIds.join(","))}" ${!pickedIds.length ? "disabled" : ""}>Tolak Terpilih (${pickedIds.length})</button>
+          <button type="button" class="btn primary sm" id="btnApproveAllList" data-ids="${esc(allAuthorizedIds.join(","))}" ${!allAuthorizedIds.length ? "disabled" : ""}>Setujui Semua (${allAuthorizedIds.length})</button>
+          <button type="button" class="btn sm ghost danger" id="btnRejectAllList" data-ids="${esc(allAuthorizedIds.join(","))}" ${!allAuthorizedIds.length ? "disabled" : ""}>Tolak Semua</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px"></div>
+
+      ${!authorizedItems.length
+        ? `<div class="empty">Tidak ada item permintaan untuk divisi <b>${esc(activeAcc.divisi)}</b> pada halaman ini.</div>`
+        : `<div class="tablewrap"><table>
+            <thead><tr>
+              <th style="width:32px"><input type="checkbox" id="chkAllApprovalList" ${pickedIds.length === authorizedItems.length && authorizedItems.length > 0 ? "checked" : ""}></th>
+              <th>No. Yonyou</th><th>Kode</th><th>Tanggal · Shift · Jam</th><th>Lokasi · Block</th><th>Unit &amp; Operator</th><th style="text-align:right">Liter</th><th>Asisten &amp; Divisi</th><th>Status Approval</th><th>Aksi</th>
+            </tr></thead>
+            <tbody>${authorizedItems.map(r => {
+              const st = r.approvalStatus || "Menunggu Approval";
+              const chipCls = st === "Disetujui" ? "st-Approved" : (st === "Ditolak" ? "st-Ditolak" : "st-Pending");
+              const isPicked = state.approvalSelectedIds.has(r.id) ? "checked" : "";
+              return `<tr>
+                <td><input type="checkbox" data-pick-ap="${esc(r.id)}" ${isPicked}></td>
+                <td class="mono"><b>${esc(r.noYonyou || "-")}</b></td>
+                <td class="mono">${esc(r.kode || r.id)}</td>
+                <td>${esc(fmtShort(r.tanggal))} · <b>${esc(r.shift)}</b> <span class="mono">${esc(r.jam)}</span></td>
+                <td><span class="loc">${esc(r.lokasi)}</span> <span class="mono">${esc(r.block)}</span></td>
+                <td class="mono"><b>${esc(r.unit)}</b><br><span class="muted">${esc(r.jenisUnit || "-")} · Op: ${esc(r.operator)}</span></td>
+                <td class="num">${esc(L(r.liter))}</td>
+                <td><b>${esc(r.asisten)}</b><br><span class="muted">${esc(r.divisi)}</span></td>
+                <td>
+                  <span class="chip ${chipCls}">${esc(st)}</span>
+                  ${r.approvedBy ? `<div class="muted">Oleh: ${esc(r.approvedBy)}</div>` : ""}
+                </td>
+                <td style="white-space:nowrap">
+                  <button type="button" class="btn primary sm" data-ap-btn="${esc(r.id)}" data-ap-val="Disetujui">Setujui</button>
+                  <button type="button" class="btn sm ghost danger" data-ap-btn="${esc(r.id)}" data-ap-val="Ditolak">Tolak</button>
+                </td>
+              </tr>`;
+            }).join("")}</tbody>
+          </table></div>`
+      }
+    </div>
+  `;
+}
+
+function syncAnalysisFilters() {
+  const trSel = $("#an-truck");
+  const divSel = $("#an-div");
+  if (trSel) {
+    const prev = trSel.value;
+    trSel.innerHTML = `<option value="">Semua Fuel Truck</option>` +
+      trucks.map(t => `<option value="${esc(t.id)}">${esc(t.nomor)} (${esc(t.driver)})</option>`).join("");
+    if ([...trSel.options].some(o => o.value === prev)) trSel.value = prev;
+  }
+  if (divSel) {
+    const prev = divSel.value;
+    const divs = [...new Set([...distLogs.map(x => x.divisi), ...approvals.map(x => x.divisi)].filter(Boolean))];
+    divSel.innerHTML = `<option value="">Semua Divisi</option>` +
+      divs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+    if ([...divSel.options].some(o => o.value === prev)) divSel.value = prev;
+  }
+}
+
+function getFilteredDistLogs() {
+  const from = $("#an-from")?.value || "";
+  const to = $("#an-to")?.value || "";
+  const tr = $("#an-truck")?.value || "";
+  const dv = $("#an-div")?.value || "";
+  return distLogs.filter(x => {
+    if (from && (x.tanggal || "") < from) return false;
+    if (to && (x.tanggal || "") > to) return false;
+    if (tr && x.truckId !== tr && x.truckNomor !== tr) return false;
+    if (dv && (x.divisi || "").toLowerCase() !== dv.toLowerCase()) return false;
+    return true;
+  }).sort((a, b) => String(b.completedAt || b.tanggal || "").localeCompare(String(a.completedAt || a.tanggal || "")));
+}
+
+function renderAnalysisView() {
+  syncAnalysisFilters();
+  const rows = getFilteredDistLogs();
+  const totalL = rows.reduce((s, r) => s + Number(r.liter || 0), 0);
+  const uniqueUnits = new Set(rows.map(r => r.unit)).size;
+
+  if ($("#analysisStats")) {
+    $("#analysisStats").innerHTML = `
+      <div class="stat"><span class="label">Transaksi Selesai</span><b>${rows.length}</b></div>
+      <div class="stat"><span class="label">Total Liter Terdistribusi</span><b>${esc(L(totalL))}</b></div>
+      <div class="stat"><span class="label">Unit Terlayani</span><b>${uniqueUnits}</b></div>
+    `;
+  }
+
+  const byTruckMap = {};
+  rows.forEach(r => {
+    const k = r.truckNomor || r.truckId || "-";
+    byTruckMap[k] = (byTruckMap[k] || { truck: k, driver: r.driverNama || "-", count: 0, liter: 0 });
+    byTruckMap[k].count += 1;
+    byTruckMap[k].liter += Number(r.liter || 0);
+  });
+  const byTruckList = Object.values(byTruckMap).sort((a, b) => b.liter - a.liter);
+  if ($("#analysisByTruck")) {
+    $("#analysisByTruck").innerHTML = byTruckList.length
+      ? `<table><thead><tr><th>Fuel Truck</th><th>Driver</th><th style="text-align:right">Trx</th><th style="text-align:right">Total Liter</th></tr></thead><tbody>${
+          byTruckList.map(x => `<tr><td class="mono"><b>${esc(x.truck)}</b></td><td>${esc(x.driver)}</td><td class="num">${x.count}</td><td class="num"><b>${esc(L(x.liter))}</b></td></tr>`).join("")
+        }</tbody></table>`
+      : `<div class="empty">Belum ada data log untuk filter ini.</div>`;
+  }
+
+  const byDivMap = {};
+  rows.forEach(r => {
+    const k = r.divisi || "-";
+    byDivMap[k] = (byDivMap[k] || { divisi: k, count: 0, liter: 0 });
+    byDivMap[k].count += 1;
+    byDivMap[k].liter += Number(r.liter || 0);
+  });
+  const byDivList = Object.values(byDivMap).sort((a, b) => b.liter - a.liter);
+  if ($("#analysisByDiv")) {
+    $("#analysisByDiv").innerHTML = byDivList.length
+      ? `<table><thead><tr><th>Divisi</th><th style="text-align:right">Trx</th><th style="text-align:right">Total Liter</th></tr></thead><tbody>${
+          byDivList.map(x => `<tr><td><b>${esc(x.divisi)}</b></td><td class="num">${x.count}</td><td class="num"><b>${esc(L(x.liter))}</b></td></tr>`).join("")
+        }</tbody></table>`
+      : `<div class="empty">Belum ada data log untuk filter ini.</div>`;
+  }
+
+  if ($("#distributionLogTable")) {
+    $("#distributionLogTable").innerHTML = rows.length
+      ? `<table><thead><tr><th>Tanggal</th><th>No. Yonyou</th><th>Fuel Truck</th><th>Divisi · Asisten</th><th>Unit</th><th>Lokasi · Block</th><th style="text-align:right">Liter</th><th>Diupdate Oleh</th></tr></thead><tbody>${
+          rows.map(r => `<tr>
+            <td>${esc(fmtShort(r.tanggal))} · ${esc(r.shift)}</td>
+            <td class="mono"><b>${esc(r.noYonyou || "-")}</b></td>
+            <td class="mono"><b>${esc(r.truckNomor || "-")}</b><br><span class="muted">${esc(r.driverNama || "-")}</span></td>
+            <td><b>${esc(r.divisi)}</b><br><span class="muted">${esc(r.asisten || "-")}</span></td>
+            <td class="mono"><b>${esc(r.unit)}</b></td>
+            <td><span class="loc">${esc(r.lokasi)}</span> <span class="mono">${esc(r.block)}</span></td>
+            <td class="num"><b>${esc(L(r.liter))}</b></td>
+            <td>${esc(r.completedBy || "-")}</td>
+          </tr>`).join("")
+        }</tbody></table>`
+      : `<div class="empty">Belum ada catatan pendistribusian selesai.</div>`;
+  }
+}
+
+["#an-from", "#an-to", "#an-truck", "#an-div"].forEach(sel => {
+  $(sel)?.addEventListener("change", renderAnalysisView);
+});
+
+$("#btnExportLogsCsv")?.addEventListener("click", () => {
+  const rows = getFilteredDistLogs();
+  if (!rows.length) return toast("Tidak ada data untuk di-export.");
+  const header = ["Tanggal", "Shift", "No Yonyou", "Kode", "Fuel Truck", "Driver", "Divisi", "Asisten", "Unit", "Jenis Unit", "Lokasi", "Block", "Liter", "Diupdate Oleh"];
+  const csvRows = [header.join(",")].concat(
+    rows.map(r => [
+      r.tanggal, r.shift, r.noYonyou, r.kode, r.truckNomor, r.driverNama,
+      r.divisi, r.asisten, r.unit, r.jenisUnit, r.lokasi, r.block, Number(r.liter || 0), r.completedBy
+    ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
+  );
+  const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `database-pendistribusian-${today()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+/* ---------- Event Listeners Form Login ---------- */
+document.addEventListener("submit", e => {
+  if (e.target && e.target.id === "assistantLoginForm") {
+    e.preventDefault();
+    const userInput = ($("#login-as-user")?.value || "").trim().toLowerCase();
+    const pinInput = ($("#login-as-pin")?.value || "").trim();
+    const acc = assistants.find(a => String(a.username || "").trim().toLowerCase() === userInput);
+    const msg = $("#loginAsMsg");
+    if (!acc || !acc.pin || String(acc.pin).trim() !== pinInput) {
+      return msg && (msg.textContent = "Username atau PIN Asisten / Mandor salah.");
+    }
+    setActiveAssistant({
+      id: acc.id,
+      nama: acc.nama,
+      role: acc.role || "Asisten",
+      divisi: acc.divisi,
+      kontak: acc.kontak || ""
+    });
+    toast(`Login berhasil: ${acc.nama} (${acc.divisi})`);
+    renderAssistantFormView();
+  } else if (e.target && e.target.id === "approverLoginForm") {
+    e.preventDefault();
+    const apId = $("#login-ap-id")?.value || "";
+    const userInput = ($("#login-ap-user")?.value || "").trim().toLowerCase();
+    const pinInput = ($("#login-ap-pin")?.value || "").trim();
+    const acc = approvals.find(a => a.id === apId);
+    const msg = $("#loginApMsg");
+    if (!acc) return msg && (msg.textContent = "Pilih akun divisi.");
+    if (!acc.username || !acc.pin) return msg && (msg.textContent = "Username/PIN akun divisi belum diatur.");
+    if (String(acc.username).trim().toLowerCase() !== userInput || String(acc.pin).trim() !== pinInput) {
+      return msg && (msg.textContent = "Username atau PIN / Password salah.");
+    }
+    setActiveApprover({ id: acc.id, divisi: acc.divisi, approverNama: acc.approverNama, jabatan: acc.jabatan || "" });
+    toast(`Login approver berhasil: ${acc.approverNama}`);
+    showTab();
+  } else if (e.target && e.target.classList.contains("korlapLoginForm")) {
+    e.preventDefault();
+    const formEl = e.target;
+    const userInput = (formEl.querySelector(".login-kl-user")?.value || "").trim().toLowerCase();
+    const pinInput = (formEl.querySelector(".login-kl-pin")?.value || "").trim();
+    const kl = korlaps.find(k => String(k.username || "").trim().toLowerCase() === userInput);
+    const msg = formEl.querySelector(".loginKlMsg");
+    if (!kl || !kl.pin || String(kl.pin).trim() !== pinInput) {
+      return msg && (msg.textContent = "Username atau PIN Korlap salah.");
+    }
+    setActiveKorlap({ id: kl.id, nama: kl.nama, username: kl.username, kontak: kl.kontak || "" });
+    toast(`Login Korlap berhasil: ${kl.nama}`);
+    showTab();
+  } else if (e.target && e.target.id === "driverLoginForm") {
+    e.preventDefault();
+    const trId = $("#login-dr-truck")?.value || "";
+    const userInput = ($("#login-dr-user")?.value || "").trim().toLowerCase();
+    const pinInput = ($("#login-dr-pin")?.value || "").trim();
+    const tr = truckById(trId);
+    const msg = $("#loginDrMsg");
+    if (!tr) return msg && (msg.textContent = "Pilih fuel truck.");
+    if (!tr.username || !tr.pin) return msg && (msg.textContent = "Akun login driver belum diatur di database fuel truck.");
+    if (String(tr.username).trim().toLowerCase() !== userInput || String(tr.pin).trim() !== pinInput) {
+      return msg && (msg.textContent = "Username atau PIN driver salah.");
+    }
+    setActiveDriver({
+      truckId: tr.id,
+      nomor: tr.nomor,
+      driver: tr.driver,
+      kapasitas: tr.kapasitas,
+      muatanAktual: tr.muatanAktual
+    });
+    toast(`Login Driver ${tr.nomor} (${tr.driver}) berhasil`);
+    showTab();
+  }
+});
+
+document.addEventListener("change", async e => {
+  const pick = e.target.closest("[data-pick-req]");
+  if (pick) {
+    if (pick.checked) state.selectedReqIds.add(pick.dataset.pickReq);
+    else state.selectedReqIds.delete(pick.dataset.pickReq);
+    renderApprovalShareBox();
+    return;
+  }
+  if (e.target && e.target.id === "chkAllUnassigned") {
+    const liveUn = dayReqs(false).filter(r => !r.truckId || !truckById(r.truckId));
+    if (e.target.checked) liveUn.forEach(r => state.selectedReqIds.add(r.id));
+    else liveUn.forEach(r => state.selectedReqIds.delete(r.id));
+    renderKorlapProtectedTab("rute");
+    return;
+  }
+  const pickAp = e.target.closest("[data-pick-ap]");
+  if (pickAp) {
+    if (pickAp.checked) state.approvalSelectedIds.add(pickAp.dataset.pickAp);
+    else state.approvalSelectedIds.delete(pickAp.dataset.pickAp);
+    renderApprovalView();
+    return;
+  }
+  if (e.target && e.target.id === "chkAllApprovalList") {
+    const activeAcc = getActiveApprover();
+    const items = getTargetedApprovalItems().filter(r => canApproveItem(r, activeAcc));
+    if (e.target.checked) items.forEach(r => state.approvalSelectedIds.add(r.id));
+    else items.forEach(r => state.approvalSelectedIds.delete(r.id));
+    renderApprovalView();
+    return;
+  }
+  const asSel = e.target.closest("[data-assign]");
+  if (asSel) return assign(asSel.dataset.assign, asSel.value);
+});
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+
+  if (b.id === "btnLogoutStaff") {
+    setActiveKorlap(null);
+    toast("Anda telah keluar dari akun Korlap");
+    showTab();
+  } else if (b.id === "btnLogoutAssistant") {
+    setActiveAssistant(null);
+    toast("Anda telah keluar dari akun Asisten / Mandor");
+    renderAssistantFormView();
+  } else if (b.id === "btnLogoutApprover") {
+    setActiveApprover(null);
+    state.approvalSelectedIds.clear();
+    toast("Anda telah keluar dari akun approver");
+    showTab();
+  } else if (b.id === "btnLogoutDriver") {
+    setActiveDriver(null);
+    toast("Anda telah keluar dari akun driver");
+    showTab();
+  } else if (b.dataset.shareSingle) {
+    const item = requests.find(x => x.id === b.dataset.shareSingle);
+    if (item) generateApprovalShare([item]);
+  } else if (b.id === "btnBuatLinkTerpilih") {
+    const live = dayReqs(false).sort(reqSort);
+    generateApprovalShare(live.filter(r => state.selectedReqIds.has(r.id)));
+  } else if (b.id === "btnPrintBpsTerpilih") {
+    const live = dayReqs(false).sort(reqSort);
+    printBpsDocument(live.filter(r => state.selectedReqIds.has(r.id)));
+  } else if (b.dataset.printBpsSingle) {
+    const item = requests.find(x => x.id === b.dataset.printBpsSingle);
+    if (item) printBpsDocument([item]);
+  } else if (b.dataset.printBpsBatch) {
+    const key = b.dataset.printBpsBatch;
+    const items = requests.filter(x => x.batchId === key || x.id === key).sort(reqSort);
+    if (items.length) printBpsDocument(items);
+  } else if (b.dataset.printWo) {
+    const t = truckById(b.dataset.printWo);
+    const stops = (window.__woStops && window.__woStops[b.dataset.printWo]) || [];
+    if (t) printWorkOrderDocument(t, stops);
+  } else if (b.dataset.copyDriverLink) {
+    await navigator.clipboard.writeText(b.dataset.copyDriverLink);
+    toast("Link harian driver disalin");
+  } else if (b.dataset.topupTruck) {
+    const kl = getActiveKorlap();
+    await topUpTruck(b.dataset.topupTruck, kl ? kl.nama : "Korlap");
+  } else if (b.dataset.cancelReq) {
+    const kl = getActiveKorlap();
+    await cancelDistribution(b.dataset.cancelReq, kl ? kl.nama : "Korlap");
+  } else if (b.dataset.doneKorlap) {
+    const kl = getActiveKorlap();
+    await markDistributionDone(b.dataset.doneKorlap, kl ? `Korlap (${kl.nama})` : "Korlap");
+  } else if (b.dataset.doneDriver) {
+    const dr = getActiveDriver();
+    await markDistributionDone(b.dataset.doneDriver, dr ? `Driver ${dr.driver} (${dr.nomor})` : "Driver");
+  } else if (b.id === "btnBersihkanPilihan") {
+    state.selectedReqIds.clear();
+    renderKorlapProtectedTab("rute");
+  } else if (b.id === "btnSalinLinkApproval") {
+    if (state.lastShareLink) {
+      await navigator.clipboard.writeText(state.lastShareLink);
+      toast("Link approval disalin");
+    }
+  } else if (b.id === "btnSalinRekapWA") {
+    if (state.lastShareText) {
+      await navigator.clipboard.writeText(state.lastShareText);
+      toast("Pesan rekap WA disalin");
+    }
+  } else if (b.dataset.apBtn) {
+    await setApproval(b.dataset.apBtn, b.dataset.apVal, true);
+  } else if (b.id === "btnApprovePicked" || b.id === "btnRejectPicked") {
+    const ids = (b.dataset.ids || "").split(",").map(s => s.trim()).filter(Boolean);
+    await bulkSetApproval(ids, b.id === "btnApprovePicked" ? "Disetujui" : "Ditolak", true);
+    state.approvalSelectedIds.clear();
+  } else if (b.id === "btnApproveAllList" || b.id === "btnRejectAllList") {
+    const ids = (b.dataset.ids || "").split(",").map(s => s.trim()).filter(Boolean);
+    await bulkSetApproval(ids, b.id === "btnApproveAllList" ? "Disetujui" : "Ditolak", true);
+    state.approvalSelectedIds.clear();
+  } else if (b.dataset.unassign) {
+    assign(b.dataset.unassign, "");
+  } else if (b.dataset.copy) {
+    const fn = window.__wo && window.__wo[b.dataset.copy];
+    if (fn) { await navigator.clipboard.writeText(fn()); toast("Perintah kerja disalin"); }
+  } else if (b.dataset.editAp) {
+    const a = approvals.find(x => x.id === b.dataset.editAp);
+    if (a) {
+      $("#ap-edit-id").value = a.id;
+      $("#ap-divisi").value = a.divisi || "";
+      $("#ap-nama").value = a.approverNama || "";
+      $("#ap-jabatan").value = a.jabatan || "";
+      $("#ap-kontak").value = a.kontak || "";
+      $("#ap-username").value = a.username || "";
+      $("#ap-pin").value = a.pin || "";
+      $("#apFormTitle").textContent = "Edit Akun Approval Divisi";
+      $("#btnSaveAp").textContent = "Perbarui akun approval";
+      $("#btnCancelAp").hidden = false;
+      $("#ap-divisi").focus();
+    }
+  } else if (b.id === "btnCancelAp") {
+    resetApprovalForm();
+  } else if (b.dataset.delAp) {
+    await deleteDoc(doc(db, COL_APPROVALS, b.dataset.delAp));
+    toast("Data approval divisi dihapus");
+  } else if (b.dataset.editAs) {
+    const a = assistants.find(x => x.id === b.dataset.editAs);
+    if (a) {
+      $("#as-edit-id").value = a.id;
+      $("#as-divisi").value = a.divisi || "";
+      $("#as-nama").value = a.nama || "";
+      $("#as-role").value = a.role || "Asisten";
+      $("#as-kontak").value = a.kontak || "";
+      $("#as-username").value = a.username || "";
+      $("#as-pin").value = a.pin || "";
+      $("#asFormTitle").textContent = "Edit Akun Asisten / Mandor";
+      $("#btnSaveAs").textContent = "Perbarui asisten / mandor";
+      $("#btnCancelAs").hidden = false;
+      $("#as-nama").focus();
+    }
+  } else if (b.id === "btnCancelAs") {
+    resetAssistantForm();
+  } else if (b.dataset.delAs) {
+    await deleteDoc(doc(db, COL_ASSISTANTS, b.dataset.delAs));
+    toast("Akun asisten/mandor dihapus");
+  } else if (b.dataset.editUm) {
+    const u = unitCatalog.find(x => x.id === b.dataset.editUm);
+    if (u) {
+      $("#um-edit-id").value = u.id;
+      $("#um-kode").value = u.unitKode || "";
+      $("#um-jenis").value = u.jenisUnit || "Heavy Equipment";
+      $("#um-desc").value = u.deskripsi || "";
+      $("#um-div").value = u.divisi || "";
+      $("#unitFormTitle").textContent = "Edit Database Unit";
+      $("#btnSaveUm").textContent = "Perbarui unit";
+      $("#btnCancelUm").hidden = false;
+      $("#um-kode").focus();
+    }
+  } else if (b.id === "btnCancelUm") {
+    resetUnitMasterForm();
+  } else if (b.dataset.delUm) {
+    await deleteDoc(doc(db, COL_UNITS, b.dataset.delUm));
+    toast("Unit dihapus dari database");
+  } else if (b.dataset.editKl) {
+    const k = korlaps.find(x => x.id === b.dataset.editKl);
+    if (k) {
+      $("#kl-edit-id").value = k.id;
+      $("#kl-nama").value = k.nama || "";
+      $("#kl-kontak").value = k.kontak || "";
+      $("#kl-username").value = k.username || "";
+      $("#kl-pin").value = k.pin || "";
+      $("#klFormTitle").textContent = "Edit Akun Korlap Distribusi BBM";
+      $("#btnSaveKl").textContent = "Perbarui akun korlap";
+      $("#btnCancelKl").hidden = false;
+      $("#kl-nama").focus();
+    }
+  } else if (b.id === "btnCancelKl") {
+    resetKorlapForm();
+  } else if (b.dataset.delKl) {
+    await deleteDoc(doc(db, COL_KORLAP, b.dataset.delKl));
+    toast("Akun korlap dihapus");
+  } else if (b.dataset.editTruck) {
+    const t = trucks.find(x => x.id === b.dataset.editTruck);
+    if (t) {
+      $("#t-nomor").value = t.nomor || "";
+      $("#t-plat").value = t.plat || "";
+      $("#t-driver").value = t.driver || "";
+      $("#t-hp").value = t.hp || "";
+      $("#t-kap").value = t.kapasitas || "";
+      $("#t-muatan").value = t.muatanAktual ?? "";
+      $("#t-area").value = t.area || "";
+      $("#t-status").value = t.status || "Aktif";
+      $("#t-user").value = t.username || "";
+      $("#t-pin").value = t.pin || "";
+      $("#t-workshop-date").value = t.workshopDate || "";
+      $("#t-workshop-note").value = t.workshopNote || "";
+      $("#t-catatan").value = t.catatan || "";
+      toggleWorkshopFields();
+      $("#btnTruckCancel").hidden = false;
+      $("#t-nomor").focus();
+    }
+  } else if (b.id === "btnTruckCancel") {
+    $("#truckForm")?.reset();
+    toggleWorkshopFields();
+    $("#btnTruckCancel").hidden = true;
+  } else if (b.dataset.delTruck) {
+    await deleteDoc(doc(db, COL_TRUCKS, b.dataset.delTruck));
+    toast("Fuel truck dihapus");
+  }
+});
+
+function resetApprovalForm() {
+  const f = $("#approvalForm");
+  if (!f) return;
+  f.reset();
+  if ($("#ap-edit-id")) $("#ap-edit-id").value = "";
+  if ($("#apFormTitle")) $("#apFormTitle").textContent = "Akun Approval per Divisi";
+  if ($("#btnSaveAp")) $("#btnSaveAp").textContent = "Simpan akun approval";
+  if ($("#btnCancelAp")) $("#btnCancelAp").hidden = true;
+}
+
+function resetAssistantForm() {
+  const f = $("#assistantForm");
+  if (!f) return;
+  f.reset();
+  if ($("#as-edit-id")) $("#as-edit-id").value = "";
+  if ($("#asFormTitle")) $("#asFormTitle").textContent = "Akun Asisten / Mandor Divisi";
+  if ($("#btnSaveAs")) $("#btnSaveAs").textContent = "Simpan asisten / mandor";
+  if ($("#btnCancelAs")) $("#btnCancelAs").hidden = true;
+}
+
+function resetUnitMasterForm() {
+  const f = $("#unitMasterForm");
+  if (!f) return;
+  f.reset();
+  if ($("#um-edit-id")) $("#um-edit-id").value = "";
+  if ($("#unitFormTitle")) $("#unitFormTitle").textContent = "Database Unit Pengisian BBM";
+  if ($("#btnSaveUm")) $("#btnSaveUm").textContent = "Simpan unit ke database";
+  if ($("#btnCancelUm")) $("#btnCancelUm").hidden = true;
+}
+
+function resetKorlapForm() {
+  const f = $("#korlapForm");
+  if (!f) return;
+  f.reset();
+  if ($("#kl-edit-id")) $("#kl-edit-id").value = "";
+  if ($("#klFormTitle")) $("#klFormTitle").textContent = "Akun Korlap Distribusi BBM";
+  if ($("#btnSaveKl")) $("#btnSaveKl").textContent = "Simpan akun korlap";
+  if ($("#btnCancelKl")) $("#btnCancelKl").hidden = true;
+}
+
+$("#approvalForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const editId = ($("#ap-edit-id")?.value || "").trim();
+  const divisi = f.divisi.value.trim();
+  const approverNama = f.approverNama.value.trim();
+  const jabatan = f.jabatan.value.trim();
+  const kontak = f.kontak.value.trim();
+  const username = (f.username?.value || "").trim();
+  const pin = (f.pin?.value || "").trim();
+  if (!divisi || !approverNama || !username || !pin) {
+    return toast("Lengkapi Divisi, Nama Approver, Username, dan PIN.");
+  }
+  const newDocId = divisi.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  await setDoc(doc(db, COL_APPROVALS, newDocId), { divisi, approverNama, jabatan, kontak, username, pin });
+  if (editId && editId !== newDocId) await deleteDoc(doc(db, COL_APPROVALS, editId));
+  resetApprovalForm();
+  if ($("#apMsg")) $("#apMsg").textContent = `Tersimpan: ${divisi} → ${approverNama} (${username})`;
+  toast("Akun approval divisi tersimpan");
+});
+
+$("#assistantForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const editId = ($("#as-edit-id")?.value || "").trim();
+  const divisi = f.divisi.value.trim();
+  const nama = f.nama.value.trim();
+  const role = f.role.value.trim();
+  const kontak = f.kontak.value.trim();
+  const username = (f.username?.value || "").trim();
+  const pin = (f.pin?.value || "").trim();
+  if (!divisi || !nama || !kontak || !username || !pin) {
+    return toast("Lengkapi Divisi, Nama, Kontak, Username, dan PIN Asisten/Mandor.");
+  }
+
+  if (editId) await setDoc(doc(db, COL_ASSISTANTS, editId), { divisi, nama, role, kontak, username, pin });
+  else await setDoc(doc(collection(db, COL_ASSISTANTS)), { divisi, nama, role, kontak, username, pin });
+  resetAssistantForm();
+  if ($("#asMsg")) $("#asMsg").textContent = `Tersimpan: ${nama} (${username})`;
+  toast("Akun asisten/mandor tersimpan");
+});
+
+$("#unitMasterForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const editId = ($("#um-edit-id")?.value || "").trim();
+  const unitKode = f.unitKode.value.trim().toUpperCase();
+  const jenisUnit = f.jenisUnit.value.trim();
+  const deskripsi = f.deskripsi.value.trim();
+  const divisi = f.divisi.value.trim();
+  if (!unitKode) return toast("Isi No. Unit / Kode Alat.");
+
+  const docId = unitKode.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  await setDoc(doc(db, COL_UNITS, docId), { unitKode, jenisUnit, deskripsi, divisi });
+  if (editId && editId !== docId) await deleteDoc(doc(db, COL_UNITS, editId));
+  resetUnitMasterForm();
+  if ($("#umMsg")) $("#umMsg").textContent = `Tersimpan unit: ${unitKode} (${jenisUnit})`;
+  toast("Unit tersimpan ke database");
+});
+
+$("#korlapForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const editId = ($("#kl-edit-id")?.value || "").trim();
+  const nama = f.nama.value.trim();
+  const kontak = f.kontak.value.trim();
+  const username = f.username.value.trim();
+  const pin = f.pin.value.trim();
+  if (!nama || !username || !pin) return toast("Lengkapi Nama, Username, dan PIN Korlap.");
+
+  const docId = editId || username.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  await setDoc(doc(db, COL_KORLAP, docId), { nama, kontak, username, pin });
+  resetKorlapForm();
+  if ($("#klMsg")) $("#klMsg").textContent = `Tersimpan: ${nama} (${username})`;
+  toast("Akun Korlap tersimpan");
+});
+
+$("#btnSeedMaster")?.addEventListener("click", async () => {
+  const batch = writeBatch(db);
+  batch.set(doc(db, COL_APPROVALS, "divisi-1"), {
+    divisi: "Divisi I", approverNama: "Hendra Wijaya", jabatan: "Askep Divisi I", kontak: "081234567801", username: "hendra.div1", pin: "1111"
+  });
+  batch.set(doc(db, COL_APPROVALS, "divisi-2"), {
+    divisi: "Divisi II", approverNama: "Rudi Hartono", jabatan: "Askep Divisi II", kontak: "081234567802", username: "rudi.div2", pin: "2222"
+  });
+  batch.set(doc(db, COL_KORLAP, "korlap-1"), {
+    nama: "Budi Santoso", kontak: "081234567890", username: "korlap.bbm", pin: "5678"
+  });
+  [
+    { divisi: "Divisi I", nama: "Agus Setiawan", role: "Asisten", kontak: "081290001101", username: "agus.div1", pin: "1234" },
+    { divisi: "Divisi I", nama: "Dedi Kurniawan", role: "Mandor", kontak: "081290001102", username: "dedi.div1", pin: "1234" },
+    { divisi: "Divisi II", nama: "Eko Prasetyo", role: "Asisten", kontak: "081290001103", username: "eko.div2", pin: "1234" }
+  ].forEach(a => batch.set(doc(collection(db, COL_ASSISTANTS)), a));
+  [
+    { id: "dt-114", unitKode: "DT-114", jenisUnit: "Heavy Equipment", deskripsi: "Dump Truck Hino", divisi: "Divisi I" },
+    { id: "ex-02", unitKode: "EX-02", jenisUnit: "Heavy Equipment", deskripsi: "Excavator Komatsu PC200", divisi: "Divisi I" },
+    { id: "lv-08", unitKode: "LV-08", jenisUnit: "Light Vehicle", deskripsi: "Hilux Double Cabin", divisi: "Divisi II" }
+  ].forEach(u => batch.set(doc(db, COL_UNITS, u.id), { unitKode: u.unitKode, jenisUnit: u.jenisUnit, deskripsi: u.deskripsi, divisi: u.divisi }));
+  await batch.commit();
+  toast("Contoh data Approval, Asisten, Unit & Korlap ditambahkan");
+});
+
+function renderMasterTables() {
+  if ($("#approvalTable")) {
+    $("#approvalTable").innerHTML = approvals.length
+      ? `<table><thead><tr><th>Divisi</th><th>Approver</th><th>Akun Login</th><th>Kontak</th><th>Aksi</th></tr></thead><tbody>${
+          approvals.map(a => `<tr>
+            <td><b>${esc(a.divisi)}</b></td>
+            <td>${esc(a.approverNama)}<br><span class="muted">${esc(a.jabatan || "")}</span></td>
+            <td class="mono">${esc(a.username || "-")}<br><span class="muted">${a.pin ? "PIN: ••••" : "Belum diatur"}</span></td>
+            <td class="mono">${esc(a.kontak || "-")}</td>
+            <td style="white-space:nowrap">
+              <button type="button" class="btn sm ghost" data-edit-ap="${esc(a.id)}">Edit</button>
+              <button type="button" class="btn sm ghost danger" data-del-ap="${esc(a.id)}">Hapus</button>
+            </td>
+          </tr>`).join("")
+        }</tbody></table>`
+      : `<div class="empty">Belum ada data approval per divisi.</div>`;
+  }
+
+  if ($("#assistantTable")) {
+    $("#assistantTable").innerHTML = assistants.length
+      ? `<table><thead><tr><th>Nama</th><th>Divisi</th><th>Akun Login</th><th>Kontak</th><th>Aksi</th></tr></thead><tbody>${
+          assistants.map(a => `<tr>
+            <td><b>${esc(a.nama)}</b> <span class="muted">(${esc(a.role || "Asisten")})</span></td>
+            <td>${esc(a.divisi)}</td>
+            <td class="mono">${esc(a.username || "-")}<br><span class="muted">${a.pin ? "PIN: ••••" : "Belum diatur"}</span></td>
+            <td class="mono">${esc(a.kontak)}</td>
+            <td style="white-space:nowrap">
+              <button type="button" class="btn sm ghost" data-edit-as="${esc(a.id)}">Edit</button>
+              <button type="button" class="btn sm ghost danger" data-del-as="${esc(a.id)}">Hapus</button>
+            </td>
+          </tr>`).join("")
+        }</tbody></table>`
+      : `<div class="empty">Belum ada akun asisten / mandor.</div>`;
+  }
+
+  if ($("#unitMasterTable")) {
+    $("#unitMasterTable").innerHTML = unitCatalog.length
+      ? `<table><thead><tr><th>No. Unit</th><th>Jenis Unit</th><th>Keterangan</th><th>Divisi</th><th>Aksi</th></tr></thead><tbody>${
+          unitCatalog.map(u => `<tr>
+            <td class="mono"><b>${esc(u.unitKode)}</b></td>
+            <td>${esc(u.jenisUnit || "-")}</td>
+            <td>${esc(u.deskripsi || "-")}</td>
+            <td>${esc(u.divisi || "-")}</td>
+            <td style="white-space:nowrap">
+              <button type="button" class="btn sm ghost" data-edit-um="${esc(u.id)}">Edit</button>
+              <button type="button" class="btn sm ghost danger" data-del-um="${esc(u.id)}">Hapus</button>
+            </td>
+          </tr>`).join("")
+        }</tbody></table>`
+      : `<div class="empty">Belum ada database unit pengisian.</div>`;
+  }
+
+  if ($("#korlapTable")) {
+    $("#korlapTable").innerHTML = korlaps.length
+      ? `<table><thead><tr><th>Nama Korlap</th><th>Username</th><th>Kontak</th><th>Aksi</th></tr></thead><tbody>${
+          korlaps.map(k => `<tr>
+            <td><b>${esc(k.nama)}</b></td>
+            <td class="mono">${esc(k.username)} <span class="muted">(PIN: ••••)</span></td>
+            <td class="mono">${esc(k.kontak || "-")}</td>
+            <td style="white-space:nowrap">
+              <button type="button" class="btn sm ghost" data-edit-kl="${esc(k.id)}">Edit</button>
+              <button type="button" class="btn sm ghost danger" data-del-kl="${esc(k.id)}">Hapus</button>
+            </td>
+          </tr>`).join("")
+        }</tbody></table>`
+      : `<div class="empty">Belum ada akun Korlap Distribusi BBM.</div>`;
+  }
+}
+
+function toggleWorkshopFields() {
+  const st = $("#t-status")?.value || "Aktif";
+  const wrap = $("#wrapWorkshopDate");
+  const inpDate = $("#t-workshop-date");
+  if (!wrap) return;
+  const isRepair = st === "Perbaikan";
+  wrap.hidden = !isRepair;
+  if (inpDate) {
+    inpDate.required = isRepair;
+    if (isRepair && !inpDate.value) inpDate.value = today();
+  }
+}
+$("#t-status")?.addEventListener("change", toggleWorkshopFields);
+toggleWorkshopFields();
+
+$("#truckForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const nomor = f.nomor.value.trim().toUpperCase();
+  const plat = f.plat.value.trim().toUpperCase();
+  const driver = f.driver.value.trim();
+  const hp = f.hp.value.trim();
+  const kapasitas = Number(f.kapasitas.value);
+  const muatanAktual = f.muatanAktual.value === "" ? kapasitas : Number(f.muatanAktual.value);
+  const area = f.area.value.trim();
+  const status = f.status.value.trim() || "Aktif";
+  const username = (f.username?.value || "").trim();
+  const pin = (f.pin?.value || "").trim();
+  const workshopDate = status === "Perbaikan" ? (f.workshopDate?.value || "").trim() : "";
+  const workshopNote = status === "Perbaikan" ? (f.workshopNote?.value || "").trim() : "";
+  const catatan = f.catatan.value.trim();
+
+  if (!nomor || !driver || !hp || !(kapasitas > 0) || !username || !pin) {
+    return toast("Lengkapi No. FT, Driver, HP, Kapasitas, Username Driver, dan PIN Driver.");
+  }
+  if (status === "Perbaikan" && !workshopDate) {
+    return toast("Isi tanggal masuk workshop / rusak untuk unit berstatus Perbaikan.");
+  }
+
+  await setDoc(doc(db, COL_TRUCKS, nomor), {
+    nomor, plat, driver, hp, kapasitas, muatanAktual, area, status,
+    username, pin, workshopDate, workshopNote, catatan
+  });
+  f.reset();
+  toggleWorkshopFields();
+  if ($("#btnTruckCancel")) $("#btnTruckCancel").hidden = true;
+  toast("Fuel truck & akun driver tersimpan");
+});
+
+function renderTrucks() {
+  if (!$("#truckTable")) return;
+  $("#truckTable").innerHTML = trucks.length
+    ? `<table><thead><tr><th>No. FT</th><th>Driver &amp; Akun</th><th style="text-align:right">Kapasitas</th><th style="text-align:right">Muatan Aktual</th><th>Area</th><th>Status &amp; Workshop</th><th>Aksi</th></tr></thead><tbody>${
+        trucks.map(t => `<tr>
+          <td class="mono"><b>${esc(t.nomor)}</b><br><span class="muted">${esc(t.plat || "-")}</span></td>
+          <td><b>${esc(t.driver)}</b> <span class="mono">(${esc(t.hp)})</span><br><span class="muted mono">User: ${esc(t.username || "-")}</span></td>
+          <td class="num">${esc(L(t.kapasitas))}</td>
+          <td class="num"><b>${esc(L(t.muatanAktual ?? 0))}</b></td>
+          <td>${t.area ? `<span class="loc">${esc(t.area)}</span>` : `<span class="muted">Semua</span>`}</td>
+          <td>
+            <span class="chip st-${esc(t.status || "Aktif")}">${esc(t.status || "Aktif")}</span>
+            ${t.status === "Perbaikan"
+              ? `<div class="muted" style="margin-top:3px">Masuk workshop: <b>${esc(fmtShort(t.workshopDate))}</b>${t.workshopNote ? ` · ${esc(t.workshopNote)}` : ""}</div>`
+              : ""
+            }
+          </td>
+          <td style="white-space:nowrap">
+            <button type="button" class="btn sm ghost" data-copy-driver-link="${esc(buildDriverDailyLink(t.id, today()))}">Link Driver</button>
+            <button type="button" class="btn sm ghost" data-edit-truck="${esc(t.id)}">Edit</button>
+            <button type="button" class="btn sm ghost danger" data-del-truck="${esc(t.id)}">Hapus</button>
+          </td>
+        </tr>`).join("")
+      }</tbody></table>`
+    : `<div class="empty">Belum ada fuel truck terdaftar.</div>`;
+}
+
+/* ---------- Realtime Firestore Listeners ---------- */
+function renderAll() {
+  try {
+    renderSelectOptions();
+    renderUnitDatalist();
+    renderAssistantFormView();
+    renderRecent();
+    renderKorlapProtectedTab("rute");
+    renderKorlapProtectedTab("master");
+    renderKorlapProtectedTab("armada");
+    renderAnalysisView();
+    const { tab } = parseHashRoute();
+    if (tab === "approval" || getActiveApprover()) renderApprovalView();
+    if (tab === "driver" || getActiveDriver()) renderDriverView();
+  } catch (err) {
+    showFatalError(err);
+  }
+}
+
+function attachListener(colName, onData) {
+  if (!db) return;
+  onSnapshot(collection(db, colName), snap => {
+    onData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    isDbReady = true;
+    if ($("#conn")) $("#conn").textContent = "● Tersambung · Firebase";
+    renderAll();
+  }, err => {
+    showFatalError(err);
+  });
+}
+
+attachListener(COL_REQ, d => { requests = d; });
+attachListener(COL_TRUCKS, d => { trucks = d; });
+attachListener(COL_APPROVALS, d => { approvals = d; });
+attachListener(COL_ASSISTANTS, d => { assistants = d; });
+attachListener(COL_KORLAP, d => { korlaps = d; });
+attachListener(COL_UNITS, d => { unitCatalog = d; });
+attachListener(COL_DIST_LOGS, d => { distLogs = d; });
+
+showTab();
