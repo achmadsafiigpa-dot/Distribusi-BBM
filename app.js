@@ -2816,6 +2816,5 @@ attachListener(COL_KORLAP, d => { korlaps = d; });
 attachListener(COL_UNITS, d => { unitCatalog = d; });
 attachListener(COL_PADDOCKS, d => { paddockCatalog = d; });
 attachListener(COL_DIST_LOGS, d => { distLogs = d; });
-
+  
 showTab();
-}}
