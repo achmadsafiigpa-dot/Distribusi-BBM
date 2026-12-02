@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { FIREBASE_CONFIG } from "./firebase-config.js";
 
-const \$ = s => document.querySelector(s);
+const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({
   "&": "&amp;",
   "<": "&lt;",
@@ -16,7 +16,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({
 function showFatalError(err) {
   console.error(err);
   if ($("#conn")) $("#conn").textContent = "Error";
-  const b = \$("#banner");
+  const b = $("#banner");
   if (b) {
     b.hidden = false;
     b.textContent = "Terjadi kesalahan script: " + (err?.message || String(err));
@@ -109,7 +109,7 @@ function waNum(p) {
 
 let toastT;
 function toast(msg) {
-  const t = \$("#toast");
+  const t = $("#toast");
   if (!t) return;
   t.textContent = msg;
   t.hidden = false;
@@ -186,7 +186,7 @@ function parseHashRoute() {
 const TABS = ["form", "rute", "analisa", "master", "armada", "approval", "driver"];
 function showTab() {
   const { tab, dateParam } = parseHashRoute();
-  if (dateParam && /^\d{4}-\d{2}-\d{2}\$/.test(dateParam)) {
+  if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
     state.driverDate = dateParam;
   }
 
@@ -201,7 +201,7 @@ function showTab() {
     if (tab !== "approval") history.replaceState(null, "", "#approval");
   } else if (activeDr || tab === "driver") {
     active = "driver";
-    const expectedHash = `#driver?date=${encodeURIComponent(state.driverDate)}${activeDr?.truckId ? `&truck=\${encodeURIComponent(activeDr.truckId)}` : ""}`;
+    const expectedHash = `#driver?date=${encodeURIComponent(state.driverDate)}${activeDr?.truckId ? `&truck=${encodeURIComponent(activeDr.truckId)}` : ""}`;
     if (!location.hash.startsWith("#driver")) {
       history.replaceState(null, "", expectedHash);
     }
@@ -210,13 +210,13 @@ function showTab() {
   const isLockedSingleView = (active === "approval") || (active === "driver");
   if ($("#mainTabs")) $("#mainTabs").hidden = isLockedSingleView;
 
-  const btnLogoutStaff = \$("#btnLogoutStaff");
+  const btnLogoutStaff = $("#btnLogoutStaff");
   if (btnLogoutStaff) {
     btnLogoutStaff.hidden = !activeKl;
     btnLogoutStaff.textContent = activeKl ? `Keluar Korlap (${activeKl.nama})` : "Keluar Akun";
   }
 
-  const subEl = \$("#brandSub");
+  const subEl = $("#brandSub");
   if (subEl) {
     if (active === "approval") subEl.textContent = "Portal Persetujuan Permintaan BBM · Akses Khusus Approver Divisi";
     else if (active === "driver") subEl.textContent = `Halaman Perintah Harian Driver · Tanggal ${fmtDate(state.driverDate)}`;
@@ -225,7 +225,7 @@ function showTab() {
   }
 
   TABS.forEach(t => {
-    const el = \$("#view-" + t);
+    const el = $("#view-" + t);
     if (el) el.hidden = t !== active;
   });
   document.querySelectorAll("nav.tabs a").forEach(a => {
@@ -265,7 +265,7 @@ function getUnreadDriverRequests(truckId, focusDate) {
 }
 
 function renderKorlapNotificationBanner() {
-  const el = \$("#korlapNotifBanner");
+  const el = $("#korlapNotifBanner");
   if (!el) return;
   const activeKl = getActiveKorlap();
   if (!activeKl) {
@@ -465,4 +465,267 @@ refreshLocationAndBlockSelects();
 const unitRowsBody = \$("#unitRowsBody");
 function updateUnitSummary() {
   if (!unitRowsBody) return;
-  const rows
+  const rows = [...unitRowsBody.querySelectorAll("tr")];
+  const sum = rows.reduce((acc, tr) => acc + Number(tr.querySelector(".u-liter")?.value || 0), 0);
+  if ($("#unitCount")) $("#unitCount").textContent = rows.length;
+  if ($("#totalLiter")) $("#totalLiter").textContent = L(sum);
+}
+
+function renderUnitDatalist() {
+  const dl = \$("#unitCatalogList");
+  if (!dl) return;
+  const sorted = [...unitCatalog].sort((a, b) => String(a.unitKode || "").localeCompare(String(b.unitKode || ""), "id", { numeric: true }));
+  dl.innerHTML = sorted.map(u => {
+    const label = [u.jenisUnit, u.deskripsi, u.divisi].filter(Boolean).join(" · ");
+    return `<option value="${esc(u.unitKode)}">${esc(label)}</option>`;
+  }).join("");
+}
+
+function createUnitRow(prefill = {}) {
+  if (!unitRowsBody) return;
+  const lokList = getLokasiList();
+  const chosenLok = prefill.lokasi || lokList[0] || "F1";
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input class="mono u-yonyou" placeholder="Opsional / isi setelah submit" value="${esc(prefill.noYonyou || "")}"></td>
+    <td><input list="unitCatalogList" class="mono u-unit" placeholder="Cari / pilih unit" value="${esc(prefill.unit || "")}" required></td>
+    <td>
+      <select class="u-jenis">
+        ${JENIS_UNIT.map(j => `<option value="\${esc(j)}" ${prefill.jenisUnit === j ? "selected" : ""}>${esc(j)}</option>`).join("")}
+      </select>
+    </td>
+    <td><input class="u-op" placeholder="Operator" value="${esc(prefill.operator || "")}" required></td>
+    <td><input type="number" min="1" step="1" class="mono u-liter" placeholder="250" value="${esc(prefill.liter || "")}" required></td>
+    <td>
+      <select class="u-lok">
+        ${lokList.map(l => `<option value="\${esc(l)}" ${chosenLok === l ? "selected" : ""}>${esc(l)}</option>`).join("")}
+      </select>
+    </td>
+    <td><input list="paddockBlockList" class="mono u-block" placeholder="Pilih / ketik block" value="${esc(prefill.block || "")}" required></td>
+    <td><input type="time" class="mono u-jam" value="${esc(prefill.jam || "07:30")}" required></td>
+    <td><input class="u-cat" placeholder="Keterangan" value="${esc(prefill.catatan || "")}"></td>
+    <td><button type="button" class="btn sm ghost danger u-del" title="Hapus baris">✕</button></td>
+  `;
+  const inpUnit = tr.querySelector(".u-unit");
+  const selJenis = tr.querySelector(".u-jenis");
+  const selLok = tr.querySelector(".u-lok");
+  const inpBlock = tr.querySelector(".u-block");
+
+  inpUnit?.addEventListener("change", () => {
+    const val = inpUnit.value.trim().toUpperCase();
+    const found = unitCatalog.find(u => String(u.unitKode || "").trim().toUpperCase() === val);
+    if (found && found.jenisUnit && selJenis) {
+      selJenis.value = found.jenisUnit;
+    }
+  });
+
+  selLok?.addEventListener("change", () => {
+    const blocks = getBlocksByLokasi(selLok.value);
+    if (blocks.length === 1 && inpBlock && !inpBlock.value) {
+      inpBlock.value = blocks[0];
+    }
+  });
+
+  tr.querySelector(".u-del")?.addEventListener("click", () => {
+    if (unitRowsBody.children.length <= 1) {
+      toast("Minimal harus ada 1 baris unit.");
+      return;
+    }
+    tr.remove();
+    updateUnitSummary();
+  });
+  tr.querySelectorAll("input,select").forEach(el => el.addEventListener("input", updateUnitSummary));
+  unitRowsBody.appendChild(tr);
+  updateUnitSummary();
+}
+createUnitRow();
+
+\$("#btnAddRow")?.addEventListener("click", () => createUnitRow());
+\$("#btnAdd3")?.addEventListener("click", () => {
+  createUnitRow(); createUnitRow(); createUnitRow();
+});
+
+/* ---------- Sync Dropdown Options ---------- */
+function getApprovalByDivisi(div) {
+  return approvals.find(a => (a.divisi || "").toLowerCase() === (div || "").toLowerCase());
+}
+
+function renderApprovalBanner() {
+  const div = \$("#f-divisi")?.value || "";
+  const ap = getApprovalByDivisi(div);
+  const infoEl = \$("#approvalInfo");
+  if (!infoEl) return;
+  if (!div) {
+    infoEl.innerHTML = `<span>Approver divisi: <b>—</b></span><span class="chip st-Pending">Status awal: Menunggu Approval</span>`;
+    return;
+  }
+  if (ap) {
+    infoEl.innerHTML =
+      `<span>Approver <b>${esc(ap.divisi)}</b>: <b>${esc(ap.approverNama)}</b> ${ap.jabatan ? `(\${esc(ap.jabatan)})` : ""} ${ap.kontak ? `<span class="mono">· \${esc(ap.kontak)}</span>` : ""}</span>
+       <span class="chip st-Pending">Menunggu Approval</span>`;
+  } else {
+    infoEl.innerHTML =
+      `<span>Divisi <b>${esc(div)}</b> belum punya data approver di menu <b>Master &amp; Approval</b>.</span>
+       <span class="chip st-Pending">Menunggu Approval</span>`;
+  }
+}
+
+function renderSelectOptions() {
+  const asDivSel = \$("#as-divisi");
+  const allDivs = [...new Set([
+    ...approvals.map(a => a.divisi),
+    ...assistants.map(a => a.divisi)
+  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "id"));
+
+  if (asDivSel) {
+    const prevAsDiv = asDivSel.value;
+    asDivSel.innerHTML = `<option value="">— pilih divisi —</option>` +
+      allDivs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+    if (allDivs.includes(prevAsDiv)) asDivSel.value = prevAsDiv;
+  }
+  renderApprovalBanner();
+}
+
+/* ---------- Submit Request (No. Yonyou Boleh Kosong Saat Submit) ---------- */
+const reqForm = \$("#reqForm");
+function enforceMinTomorrowDate() {
+  const fTgl = \$("#f-tanggal");
+  if (!fTgl) return;
+  const minTgl = tomorrow();
+  fTgl.min = minTgl;
+  if (!fTgl.value || fTgl.value < minTgl) {
+    fTgl.value = minTgl;
+  }
+}
+enforceMinTomorrowDate();
+
+reqForm?.addEventListener("reset", () => {
+  setTimeout(() => {
+    enforceMinTomorrowDate();
+    renderAssistantFormView();
+    if (unitRowsBody) {
+      unitRowsBody.innerHTML = "";
+      createUnitRow();
+    }
+    if ($("#formMsg")) $("#formMsg").textContent = "";
+  }, 0);
+});
+
+function makeKode(tgl, idx) {
+  const ymd = (tgl || tomorrow()).replace(/-/g, "").slice(2);
+  const rnd = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, "0");
+  return `BBM-${ymd}-${rnd}-${idx + 1}`;
+}
+
+reqForm?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const activeAs = getActiveAssistant();
+  if (!activeAs) {
+    toast("Silakan login akun Asisten / Mandor terlebih dahulu.");
+    renderAssistantFormView();
+    return;
+  }
+
+  const fd = new FormData(reqForm);
+  const tanggal = String(fd.get("tanggal") || "").trim();
+  const divisi = String(activeAs.divisi || "").trim();
+  const asisten = String(activeAs.nama || "").trim();
+  const kontak = String(fd.get("kontak") || activeAs.kontak || "").trim();
+  const shift = String(fd.get("shift") || "").trim();
+
+  const minAllowedDate = tomorrow();
+  if (!tanggal || tanggal < minAllowedDate) {
+    if (\$("#formMsg")) {
+      \$("#formMsg").style.color = "var(--bad)";
+      \$("#formMsg").textContent = `Tanggal permintaan tidak boleh hari ini atau tanggal mundur. Minimal tanggal ${fmtShort(minAllowedDate)}.`;
+    }
+    toast("Permintaan hanya bisa untuk besok (H+1) atau setelahnya");
+    return;
+  }
+
+  const rows = unitRowsBody ? [...unitRowsBody.querySelectorAll("tr")] : [];
+  const unitItems = [];
+  for (let i = 0; i < rows.length; i++) {
+    const tr = rows[i];
+    const item = {
+      noYonyou: (tr.querySelector(".u-yonyou")?.value || "").trim().toUpperCase(),
+      unit: (tr.querySelector(".u-unit")?.value || "").trim().toUpperCase(),
+      jenisUnit: (tr.querySelector(".u-jenis")?.value || "Heavy Equipment").trim(),
+      operator: (tr.querySelector(".u-op")?.value || "").trim(),
+      liter: Number(tr.querySelector(".u-liter")?.value),
+      lokasi: (tr.querySelector(".u-lok")?.value || "").trim(),
+      block: (tr.querySelector(".u-block")?.value || "").trim(),
+      jam: (tr.querySelector(".u-jam")?.value || "").trim(),
+      catatan: (tr.querySelector(".u-cat")?.value || "").trim()
+    };
+    if (!item.unit || !item.operator || !(item.liter > 0) || !item.lokasi || !item.block || !item.jam) {
+      if (\$("#formMsg")) {
+        \$("#formMsg").style.color = "var(--bad)";
+        \$("#formMsg").textContent = `Lengkapi data wajib (Unit, Operator, Liter, Lokasi, Block, Jam) pada baris unit ke-${i + 1}.`;
+      }
+      return;
+    }
+    unitItems.push(item);
+  }
+
+  if (!divisi || !asisten || !kontak || !shift) {
+    if (\$("#formMsg")) {
+      \$("#formMsg").style.color = "var(--bad)";
+      \$("#formMsg").textContent = "Lengkapi nomor kontak dan shift.";
+    }
+    return;
+  }
+
+  const ap = getApprovalByDivisi(divisi);
+  const batchId = "BATCH-" + Date.now();
+  const batch = writeBatch(db);
+  const createdAt = new Date().toISOString();
+
+  unitItems.forEach((u, idx) => {
+    const kode = makeKode(tanggal, idx);
+    const ref = doc(db, COL_REQ, kode);
+    batch.set(ref, {
+      kode,
+      batchId,
+      tanggal,
+      divisi,
+      asisten,
+      kontak,
+      shift,
+      ...u,
+      yonyouUpdatedAt: u.noYonyou ? createdAt : "",
+      yonyouUpdatedBy: u.noYonyou ? `${asisten} (${divisi})` : "",
+      approvalStatus: "Menunggu Approval",
+      approverNama: ap ? ap.approverNama : "",
+      approvedBy: "",
+      approvalAt: "",
+      status: "Menunggu",
+      batalReason: "",
+      batalAt: "",
+      truckId: "",
+      urutan: 0,
+      createdAt
+    });
+  });
+
+  const btn = \$("#btnSubmit");
+  if (btn) btn.disabled = true;
+  try {
+    await batch.commit();
+    state.lastSubmittedBatchId = batchId;
+    if ($("#btnPrintLastBps")) $("#btnPrintLastBps").hidden = false;
+
+    const totalL = unitItems.reduce((s, x) => s + x.liter, 0);
+    if (\$("#formMsg")) {
+      \$("#formMsg").style.color = "var(--ok)";
+      \$("#formMsg").textContent = `Terkirim ${unitItems.length} unit (${L(totalL)}) untuk ${asisten} · ${divisi}. No. Yonyou bisa diisi/diupdate setelah submit.`;
+    }
+    if (unitRowsBody) {
+      unitRowsBody.innerHTML = "";
+      createUnitRow();
+    }
+    toast(`${unitItems.length} permintaan unit berhasil dikirim`);
+  } catch (err) {
+    if (\$("#formMsg")) {
+      \$("#formMsg").style.color = "var(--bad)";
+      \$("#formMsg").textContent = "Gagal menyimpan ke Firebase: " + err.message;
