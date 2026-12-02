@@ -1526,7 +1526,9 @@ function renderRouteContent(activeKl) {
     $("#idleTrucks").innerHTML = parts.join(" &nbsp;|&nbsp; ");
   }
   window.__wo = Object.fromEntries(trucks.map(t => [t.id, () => workOrderText(t, live.filter(r => r.truckId === t.id && !isRejectedByApprover(r)).sort(stopSort))]));
-  window.__woStops = Object.fromEntries(trucks.map(t => [t.id, live.filter(r => r.truckId === t.id && !isRejectedByApprover(r)).sort(stopSort)]));
+  window.__woStops = Object.fromEntries(trucks.map(t => [t.id, live.filter(r => r.truckId === t.id && !isRejectedByApprover(r)).sort(stopSort)])]);
+}
+
 /* ---------- Halaman Fuel Truck Per Tanggal (Fokus 1 FT + Notifikasi Request Baru) ---------- */
 function renderDriverView() {
   const view = $("#view-driver");
