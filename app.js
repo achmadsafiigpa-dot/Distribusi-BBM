@@ -26,6 +26,8 @@ function showFatalError(err) {
 window.addEventListener("error", e => showFatalError(e.error || e.message));
 window.addEventListener("unhandledrejection", e => showFatalError(e.reason));
 
+const unitRowsBody = $("#unitRowsBody");
+
 let app, db;
 try {
   app = initializeApp(FIREBASE_CONFIG);
@@ -430,8 +432,9 @@ function refreshLocationAndBlockSelects() {
     if (lokList.includes(prevArea)) $("#t-area").value = prevArea;
   }
 
-  if (unitRowsBody) {
-    [...unitRowsBody.querySelectorAll("tr")].forEach(tr => {
+  const rowsBody = $("#unitRowsBody");
+  if (rowsBody) {
+    [...rowsBody.querySelectorAll("tr")].forEach(tr => {
       const selLok = tr.querySelector(".u-lok");
       const inpBlock = tr.querySelector(".u-block");
       if (selLok) {
@@ -462,7 +465,6 @@ function renderPaddockBlockDatalist() {
 refreshLocationAndBlockSelects();
 
 /* ---------- Multi-Unit Rows (No. Yonyou Opsional Saat Submit) ---------- */
-const unitRowsBody = $("#unitRowsBody");
 function updateUnitSummary() {
   if (!unitRowsBody) return;
   const rows = [...unitRowsBody.querySelectorAll("tr")];
@@ -1524,7 +1526,7 @@ function renderRouteContent(activeKl) {
     $("#idleTrucks").innerHTML = parts.join(" &nbsp;|&nbsp; ");
   }
   window.__wo = Object.fromEntries(trucks.map(t => [t.id, () => workOrderText(t, live.filter(r => r.truckId === t.id && !isRejectedByApprover(r)).sort(stopSort))]));
-  window.__woStops = Object.fromEntries(trucks.map(t => [t.id, live.filter(r => r.truckId === t.id && !isRejectedByApprover(r)).sort(stopSort)]));
+  window.__woStops = Object.fromEntries(trucks.map(t => [t.id, live.filter(r => r.truckId === t.id && !isRejectedByApprover(r)).sort(stopSort)])]);
 }
 
 /* ---------- Halaman Fuel Truck Per Tanggal (Fokus 1 FT + Notifikasi Request Baru) ---------- */
@@ -1925,7 +1927,7 @@ function renderAnalysisView() {
       : `<div class="empty">Belum ada data rekap permintaan untuk filter ini.</div>`;
   }
 
-  /* Ringkasan Per Fuel Truck (dari permintaan yang sudah dijadwalkan / selesai) */
+  /* Ringkasan Per Fuel Truck */
   const truckMap = {};
   allFiltered.filter(r => r.truckId).forEach(r => {
     const tObj = truckById(r.truckId);
@@ -2072,7 +2074,6 @@ function pickCol(row, keys) {
   return "";
 }
 
-/* Upload Excel Database Unit Pengisian */
 $("#btnUploadUnitExcel")?.addEventListener("click", () => $("#fileUnitExcel")?.click());
 $("#fileUnitExcel")?.addEventListener("change", async e => {
   const file = e.target.files?.[0];
@@ -2102,7 +2103,6 @@ $("#fileUnitExcel")?.addEventListener("change", async e => {
   }
 });
 
-/* Upload Excel Paddock & Block */
 $("#btnUploadPaddockExcel")?.addEventListener("click", () => $("#filePaddockExcel")?.click());
 $("#filePaddockExcel")?.addEventListener("change", async e => {
   const file = e.target.files?.[0];
