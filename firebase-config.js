@@ -1,12 +1,10 @@
-// ISI FILE INI SETELAH PROYEK FIREBASE DIBUAT (lihat BACA_DULU.md langkah 3).
-// Salin isi firebaseConfig dari Firebase Console > Project settings > Your apps > Web app.
-window.FMS_FIREBASE_CONFIG = {
-  apiKey: "GANTI_DENGAN_API_KEY",
-  authDomain: "GANTI.firebaseapp.com",
-  projectId: "GANTI",
-  storageBucket: "GANTI.appspot.com",
-  messagingSenderId: "GANTI",
-  appId: "GANTI"
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyBUn7Kgkqk0R1E-Mylbh8g6LB2BJu8z8gQ",
+  authDomain: "distribusi-bbm-3935a.firebaseapp.com",
+  projectId: "distribusi-bbm-3935a",
+  storageBucket: "distribusi-bbm-3935a.firebasestorage.app",
+  messagingSenderId: "823118897142",
+  appId: "1:823118897142:web:0139feb296892b450cb1d7",
+  measurementId: "G-QLHLD6JYLE"
 };
-// Email admin utama (user yang dibuat di Firebase Console > Authentication).
-window.FMS_SUPER_ADMIN_EMAILS = ["GANTI@email-admin.com"];
