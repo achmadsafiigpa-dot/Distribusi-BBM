@@ -1221,7 +1221,18 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       return `REQ-${key.slice(4)}-${String(next).padStart(3, '0')}`;
     }
 
+    let savingReq = false;
     async function saveRequestFromModal(actionType) {
+      if (savingReq) return showToast('Sedang menyimpan, mohon tunggu…', 'info');
+      savingReq = true;
+      try {
+        await Promise.race([saveRequestInner(actionType), new Promise((_, no) => setTimeout(() => no(new Error('Tidak ada respon dari server dalam 30 detik. Cek koneksi internet atau kuota Firebase, lalu cek daftar request sebelum mencoba lagi.')), 30000))]);
+      } catch (e) {
+        console.error(e);
+        showToast('Gagal menyimpan request: ' + ((e && e.message) || e) + (e && e.code ? ' [' + e.code + ']' : ''), 'error');
+      } finally { savingReq = false; }
+    }
+    async function saveRequestInner(actionType) {
       if (!requireRole(['MANDOR', 'ASISTEN'], 'Simpan / Submit Request')) return;
       if (!validateBackDate()) return showToast('Tanggal request tidak boleh back-date (mundur dari hari ini)', 'error');
       const date = document.getElementById('modalReqDate').value;
