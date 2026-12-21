@@ -8,3 +8,5 @@ const firebaseConfig = {
   appId: "1:823118897142:web:0139feb296892b450cb1d7",
   measurementId: "G-QLHLD6JYLE"
 };
+window.FMS_FIREBASE_CONFIG = firebaseConfig;
+window.FMS_SUPER_ADMIN_EMAILS = ["achmadsafii.gpa@gmail.com"];
