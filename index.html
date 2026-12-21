@@ -494,6 +494,8 @@
             <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Per material</div><div class="overflow-x-auto"><table id="rptByMat" class="w-full tbl text-left"></table></div></div>
           </div>
 
+          <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Stock Balance per Tangki (semua material)</div><div id="rptBalHint" class="text-[11px] text-slate-400"></div><div class="overflow-x-auto"><table id="rptBalance" class="w-full tbl text-left"></table></div></div>
+
           <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Ringkasan bulanan</div><div class="overflow-x-auto"><table id="rptMonthly" class="w-full tbl text-left"></table></div></div>
           <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Matriks per tangki per bulan (liter)</div><div class="overflow-x-auto"><table id="rptMatrix" class="w-full tbl text-left"></table></div></div>
           <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Rekonsiliasi stok bulanan (Stock Report vs transaksi)</div><div id="rptRekonHint" class="text-[11px] text-slate-400"></div><div class="overflow-x-auto"><table id="rptRekon" class="w-full tbl text-left"></table></div></div>
@@ -624,7 +626,7 @@
 
   <!-- MODAL: NEW / EDIT REQUEST -->
   <div id="newRequestModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-    <div class="glass-card rounded-2xl max-w-5xl w-full p-5 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+    <div class="glass-card rounded-2xl max-w-6xl w-full p-5 space-y-4 my-auto max-h-[96vh] min-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
           <h3 class="text-base sm:text-lg font-bold text-white" id="reqModalTitle">New Request BBM</h3>
@@ -654,6 +656,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="addModalLine()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold">+ Tambah Baris</button>
+            <button type="button" onclick="addModalLines(10)" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-200 font-semibold">+ Tambah 10 Baris</button>
             <button type="button" id="btnClearLines" onclick="clearAllModalLines()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-semibold">🗑 Hapus Semua</button>
             <button type="button" onclick="openPrevDayModal()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold">
               📋 Ambil Data Hari Sebelumnya
@@ -662,7 +665,7 @@
           <div class="text-slate-400">Total Liter: <b class="text-emerald-400" id="modalTotalLiters">0 L</b></div>
         </div>
 
-        <div class="overflow-x-auto border border-slate-800 rounded-xl">
+        <div class="overflow-x-auto border border-slate-800 rounded-xl min-h-[460px] pb-56">
           <table class="w-full text-xs text-left min-w-[900px]">
             <thead class="bg-slate-900/90 text-slate-400">
               <tr>
@@ -1063,6 +1066,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('newRequestModal').classList.add('hidden');
     }
 
+    function addModalLines(n) { for (let i = 0; i < n; i++) addModalLine(); }
     function addModalLine(line = {}) {
       const tbody = document.getElementById('modalLinesBody');
       const tr = document.createElement('tr');
@@ -1079,7 +1083,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           <input type="text" value="${displayLabel}" placeholder="Ketik kode/nama unit..." autocomplete="off"
             onfocus="openUnitDropdown(this)" oninput="filterUnitDropdown(this)" onblur="const el=this;setTimeout(()=>{closeUnitDropdown(el);resolveUnitInput(el)},180)"
             class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 unit-input font-mono" data-code="${unitObj ? esc(unitObj.code) : ''}" required />
-          <div class="unit-dropdown hidden absolute left-1.5 right-1.5 top-full z-30 mt-1 max-h-44 overflow-y-auto rounded-xl bg-slate-900 border border-sky-500/50 shadow-2xl"></div>
+          <div class="unit-dropdown hidden absolute left-1.5 right-1.5 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl bg-slate-900 border border-sky-500/50 shadow-2xl"></div>
         </td>
         <td class="p-1.5"><input type="text" value="${operatorVal}" placeholder="Nama operator" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-operator" required /></td>
         <td class="p-1.5"><input type="number" step="0.5" min="1" value="${line.liters || 200}" oninput="recalcModalTotal()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-liters" required /></td>
@@ -1169,7 +1173,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
 
     function recalcModalTotal() {
-      const total = [...document.querySelectorAll('.line-liters')].reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
+      const total = [...document.querySelectorAll('.modal-line')].reduce((s, tr) => s + ((tr.querySelector('.unit-input')?.value || '').trim() ? (parseFloat(tr.querySelector('.line-liters')?.value) || 0) : 0), 0);
       document.getElementById('modalTotalLiters').textContent = `${total.toLocaleString('id-ID')} L`;
     }
 
@@ -2570,6 +2574,23 @@ function renderMaster() {
       Object.entries(sr).forEach(([k, bm]) => { const tk = k.split('|')[0]; const o = srTank[tk] = srTank[tk] || Array(12).fill(null); Object.entries(bm).forEach(([i, e]) => { if (e.akhir != null) o[i] = (o[i] || 0) + e.akhir; }); });
       return { f, m1, m2, base, monthly, months, byTank, byMat, detail, sr, rekon, srTank };
     }
+    const isOpenTx = t => /^\s*stock\s*awal\s*$/i.test(String(t.unit || ''));
+    function rptBalance(f) {
+      const fromM = f.from.slice(0, 7), acc = {};
+      const get = id => acc[id] || (acc[id] = (() => {
+        let bm = '', bo = 0; balSnap.forEach((v, k) => { const [tk, m] = k.split('|'); if (tk === id && m <= fromM && m > bm) { bm = m; bo = v; } });
+        return { start: bm ? bm + '-01' : '0000-00-00', open: bo, in: 0, out: 0 };
+      })());
+      state.transactions.forEach(t => {
+        const d = String(t.date || ''); if (!t.tankId || (f.tank !== 'ALL' && t.tankId !== f.tank)) return;
+        const e = get(t.tankId), a = Number(t.litersIn) || 0, b = Number(t.litersOut) || 0;
+        if (d >= e.start && d < f.from) e.open += a - b;
+        else if (d >= f.from && d <= f.to) { if (isOpenTx(t)) e.open += a - b; else { e.in += a; e.out += b; } }
+      });
+      if (f.tank !== 'ALL') get(f.tank); else state.tanks.forEach(tk => get(tk.id));
+      return Object.entries(acc).map(([id, e]) => ({ id, open: e.open, in: e.in, out: e.out, end: e.open + e.in - e.out }))
+        .filter(r => r.open || r.in || r.out).sort((x, y) => x.id.localeCompare(y.id, 'id', { numeric: true }));
+    }
     function renderReport() {
       const tab = document.getElementById('tab-report'); if (!tab || tab.classList.contains('hidden')) return;
       const today = getTodayISO(), nowY = today.slice(0, 4);
@@ -2585,7 +2606,14 @@ function renderMaster() {
       fillSelect('rptType', [['ALL', 'Masuk & keluar'], ['IN', 'Hanya masuk (IN)'], ['OUT', 'Hanya keluar (OUT)']], 'ALL');
       fillSelect('rptMetric', [['out', 'Matriks: keluar (L)'], ['in', 'Matriks: masuk (L)']], 'out');
       const c = rptCompute(), { f } = c;
-      ensureTxRange(f.year, f.m1, f.m2);
+      loadBalances();
+      { const fm = f.from.slice(0, 7), bm = balBaseMonth(fm); ensureTxRange(bm || fm, f.to.slice(0, 7)); }
+      {
+        const rows = rptBalance(f), th2 = (h, r) => `<th class="${r ? 'text-right' : ''}">${h}</th>`, sum = k => rows.reduce((a, r) => a + r[k], 0);
+        const nm = id => ((state.tanks.find(x => x.id === id) || {}).name || '');
+        document.getElementById('rptBalance').innerHTML = `<thead><tr>${th2('Tangki')}${th2('Nama')}${th2('Stock awal (L)', 1)}${th2('In (L)', 1)}${th2('Out (L)', 1)}${th2('Ending balance (L)', 1)}</tr></thead><tbody>${rows.map(r => `<tr><td class="font-semibold text-white">${esc(r.id)}</td><td class="text-slate-400">${esc(nm(r.id))}</td><td class="text-right font-mono">${fmtL(r.open)}</td><td class="text-right font-mono text-emerald-400">${fmtL(r.in)}</td><td class="text-right font-mono text-amber-300">${fmtL(r.out)}</td><td class="text-right font-mono font-bold ${r.end < 0 ? 'text-rose-400' : 'text-sky-300'}">${fmtL(r.end)}</td></tr>`).join('') || '<tr><td colspan="6" class="text-center text-slate-500 py-3">Belum ada data pada rentang ini</td></tr>'}${rows.length ? `<tr class="font-bold bg-slate-900"><td>Total</td><td></td><td class="text-right font-mono">${fmtL(sum('open'))}</td><td class="text-right font-mono text-emerald-400">${fmtL(sum('in'))}</td><td class="text-right font-mono text-amber-300">${fmtL(sum('out'))}</td><td class="text-right font-mono text-sky-300">${fmtL(sum('end'))}</td></tr>` : ''}</tbody>`;
+        document.getElementById('rptBalHint').textContent = 'Ending balance = stock awal + in − out pada rentang tanggal. Baris "stock awal" dihitung sebagai stock awal, bukan in. Transfer ke FT dihitung sebagai out. Filter material tidak berlaku di tabel ini.' + ((CLOUD && balLoaded && balSnap.size === 0) ? ' PERINGATAN: saldo bulanan belum diisi (seeder tombol D), stock awal bisa tidak lengkap.' : '');
+      }
       const totIn = c.base.reduce((a, t) => a + (Number(t.litersIn) || 0), 0), totOut = c.base.reduce((a, t) => a + (Number(t.litersOut) || 0), 0);
       const kpi = (t, v, cls) => `<div class="glass-card rounded-xl p-3"><div class="text-[11px] text-slate-400">${t}</div><div class="text-lg font-extrabold ${cls}">${v}</div></div>`;
       document.getElementById('rptKpi').innerHTML = kpi('Total masuk', fmtL(totIn) + ' L', 'text-emerald-400') + kpi('Total keluar', fmtL(totOut) + ' L', 'text-amber-300') + kpi('Selisih (masuk − keluar)', fmtL(totIn - totOut) + ' L', 'text-sky-300') + kpi('Jumlah transaksi', c.base.length.toLocaleString('id-ID'), 'text-white');
@@ -2620,6 +2648,7 @@ function renderMaster() {
       });
       XLSX.utils.book_append_sheet(wb, sheetOf(['Bulan', 'Stok Awal (Stock Report)', 'Masuk (Transaksi)', 'Keluar (Transaksi)', 'Stok Akhir Hitung', 'Stok Akhir (Stock Report)', 'Selisih'], c.rekon.map(m => [MONTHS[m.i] + ' ' + f.year, m.awal, m.in, m.out, m.calc, m.akhir, m.diff])), 'Rekonsiliasi_Stok');
       XLSX.utils.book_append_sheet(wb, sheetOf(['Tangki', ...c.months.map(m => MONTHS[m.i])], Object.entries(c.srTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => [tk, ...c.months.map(m => v[m.i])])), 'Stok_Akhir_Bulanan');
+      XLSX.utils.book_append_sheet(wb, sheetOf(['Tangki', 'Nama', 'Stock Awal (L)', 'In (L)', 'Out (L)', 'Ending Balance (L)'], rptBalance(f).map(r => [r.id, (state.tanks.find(x => x.id === r.id) || {}).name || '', Number(r.open.toFixed(2)), Number(r.in.toFixed(2)), Number(r.out.toFixed(2)), Number(r.end.toFixed(2))])), 'Stock_Balance');
       XLSX.utils.book_append_sheet(wb, sheetOf(TX_HEAD, c.detail.map(txRow)), 'Detail_Transaksi');
       XLSX.writeFile(wb, `report_transaksi_${f.from}_sd_${f.to}.xlsx`);
       showToast(`Excel report: ${c.detail.length} transaksi`, 'success');
@@ -2731,10 +2760,10 @@ function renderAll() {
     const cloudDocs = {}, applied = {};
     // Transaksi: hanya 45 hari terakhir yang dimuat otomatis (hemat kuota baca). Bulan lama dimuat saat dibuka di Report.
     let txLiveFrom = '0000-00-00'; const histTx = new Map(), histLoaded = new Set(); let histBusy = false;
-    async function ensureTxRange(year, m1, m2) {
+    const monthKeys = (k1, k2) => { const out = []; let [y, m] = k1.split('-').map(Number); const [y2, m2] = k2.split('-').map(Number); while ((y < y2 || (y === y2 && m <= m2)) && out.length < 60) { out.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } } return out; };
+    async function ensureTxRange(k1, k2) {
       if (!CLOUD || !fdb || !cloudReady || histBusy) return;
-      const need = [];
-      for (let m = Math.min(m1, m2); m <= Math.max(m1, m2); m++) { const key = `${year}-${String(m).padStart(2, '0')}`; if (key + '-01' < txLiveFrom && !histLoaded.has(key)) need.push(key); }
+      const need = monthKeys(k1, k2).filter(key => key + '-01' < txLiveFrom && !histLoaded.has(key));
       if (!need.length) return;
       histBusy = true; showToast('Memuat transaksi ' + need.join(', ') + '…', 'info');
       try {
@@ -2746,6 +2775,16 @@ function renderAll() {
       } catch (e) { cloudError(e); } finally { histBusy = false; }
       applyCloud();
     }
+    // Saldo awal bulanan per tangki (fms_balances, dibuat dari histori lewat seeder). Hanya dibaca, tidak disinkron.
+    const balSnap = new Map(); let balLoaded = false, balBusy = false;
+    async function loadBalances() {
+      if (!CLOUD || !fdb || !cloudReady || balLoaded || balBusy) return;
+      balBusy = true;
+      try { const snap = await fdb.collection('fms_balances').get(); snap.forEach(d => { const o = d.data(); if (o && o.tankId && o.month) balSnap.set(o.tankId + '|' + o.month, Number(o.opening) || 0); }); balLoaded = true; }
+      catch (e) { cloudError(e); balLoaded = true; } finally { balBusy = false; }
+      renderReport();
+    }
+    function balBaseMonth(fromM) { let best = ''; balSnap.forEach((v, k) => { const m = k.split('|')[1]; if (m <= fromM && m > best) best = m; }); return best; }
     let metaCounters = {}, metaRoles = {}, rolesApplied = null;
     let dirty = 0, syncChain = Promise.resolve();
 
