@@ -468,18 +468,17 @@
         <section id="tab-report" class="tab-panel hidden space-y-3">
           <div class="panel rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div><div class="text-sm font-bold text-white">Report Transaksi &amp; Stock per Tangki</div><div class="text-[11px] text-slate-400">Rekap Januari sampai Desember per tangki dan material. Semua tabel bisa didownload ke Excel.</div></div>
+              <div><div class="text-sm font-bold text-white">Report Transaksi &amp; Stock per Tangki</div><div class="text-[11px] text-slate-400">Rekap per tangki dan material berdasarkan rentang tanggal (dalam satu tahun). Semua tabel bisa didownload ke Excel.</div></div>
               <div class="flex flex-wrap gap-1.5 text-[11px]">
                 <button onclick="exportReportExcel()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white">⬇ Excel Report (sesuai filter)</button>
                 <button onclick="exportAllTransactionsExcel()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 font-semibold text-white">⬇ Semua Transaksi</button>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <select id="rptYear" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
-              <span class="text-slate-400">bulan</span>
-              <select id="rptM1" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
+              <span class="text-slate-400">Dari</span>
+              <input type="date" id="rptFrom" onchange="renderReport()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
               <span class="text-slate-400">s/d</span>
-              <select id="rptM2" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
+              <input type="date" id="rptTo" onchange="renderReport()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
               <select id="rptTank" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="rptMat" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="rptType" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
@@ -2528,11 +2527,16 @@ function renderMaster() {
     }
     function rptFilters() {
       const g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
-      return { year: g('rptYear'), m1: parseInt(g('rptM1'), 10) || 1, m2: parseInt(g('rptM2'), 10) || 12, tank: g('rptTank') || 'ALL', mat: g('rptMat') || 'ALL', type: g('rptType') || 'ALL', q: g('rptQ').trim().toLowerCase(), metric: g('rptMetric') || 'out' };
+      let from = g('rptFrom'), to = g('rptTo'); const today = getTodayISO();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) from = today.slice(0, 7) + '-01';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) to = today;
+      if (from > to) { const x = from; from = to; to = x; }
+      if (to.slice(0, 4) !== from.slice(0, 4)) to = from.slice(0, 4) + '-12-31';
+      return { from, to, year: from.slice(0, 4), m1: parseInt(from.slice(5, 7), 10), m2: parseInt(to.slice(5, 7), 10), tank: g('rptTank') || 'ALL', mat: g('rptMat') || 'ALL', type: g('rptType') || 'ALL', q: g('rptQ').trim().toLowerCase(), metric: g('rptMetric') || 'out' };
     }
     function srMonthly(f) {
       const by = {};
-      state.stockReports.filter(r => String(r.date).slice(0, 4) === f.year && (f.tank === 'ALL' || r.tankId === f.tank) && (f.mat === 'ALL' || r.material === f.mat))
+      state.stockReports.filter(r => String(r.date) >= f.from && String(r.date) <= f.to && (f.tank === 'ALL' || r.tankId === f.tank) && (f.mat === 'ALL' || r.material === f.mat))
         .sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(r => {
           const m = (parseInt(String(r.date).slice(5, 7), 10) || 1) - 1, k = r.tankId + '|' + r.material;
           const e = ((by[k] = by[k] || {})[m] = by[k][m] || { awal: null, akhir: null, first: '', last: '' });
@@ -2544,7 +2548,7 @@ function renderMaster() {
     function rptCompute() {
       const f = rptFilters(), m1 = Math.min(f.m1, f.m2) - 1, m2 = Math.max(f.m1, f.m2) - 1;
       const mi = t => (parseInt(String(t.date).slice(5, 7), 10) || 1) - 1;
-      const base = state.transactions.filter(t => String(t.date || '').slice(0, 4) === f.year && mi(t) >= m1 && mi(t) <= m2 && (f.tank === 'ALL' || t.tankId === f.tank) && (f.mat === 'ALL' || txMat(t) === f.mat));
+      const base = state.transactions.filter(t => String(t.date || '') >= f.from && String(t.date || '') <= f.to && (f.tank === 'ALL' || t.tankId === f.tank) && (f.mat === 'ALL' || txMat(t) === f.mat));
       const monthly = MONTHS.map((n, i) => ({ i, n, tx: 0, in: 0, out: 0 }));
       const byTank = {}, byMat = {};
       base.forEach(t => {
@@ -2568,12 +2572,12 @@ function renderMaster() {
     }
     function renderReport() {
       const tab = document.getElementById('tab-report'); if (!tab || tab.classList.contains('hidden')) return;
-      const nowY = getTodayISO().slice(0, 4);
-      const years = [...new Set([...state.transactions.map(t => String(t.date || '').slice(0, 4)), ...state.stockReports.map(r => String(r.date || '').slice(0, 4)), nowY].filter(y => /^\d{4}$/.test(y)))].sort().reverse();
-      fillSelect('rptYear', years.map(y => [y, y]), nowY);
-      const curM = String(+getTodayISO().slice(5, 7));
-      fillSelect('rptM1', MONTHS.map((m, i) => [String(i + 1), m]), CLOUD ? curM : '1');
-      fillSelect('rptM2', MONTHS.map((m, i) => [String(i + 1), m]), CLOUD ? curM : '12');
+      const today = getTodayISO(), nowY = today.slice(0, 4);
+      const eFrom = document.getElementById('rptFrom'), eTo = document.getElementById('rptTo');
+      if (!eFrom.value) eFrom.value = CLOUD ? today.slice(0, 7) + '-01' : nowY + '-01-01';
+      if (!eTo.value) eTo.value = CLOUD ? today : nowY + '-12-31';
+      if (eFrom.value > eTo.value) { const x = eFrom.value; eFrom.value = eTo.value; eTo.value = x; }
+      if (eTo.value.slice(0, 4) !== eFrom.value.slice(0, 4)) { eTo.value = eFrom.value.slice(0, 4) + '-12-31'; showToast('Rentang tanggal dibatasi dalam satu tahun', 'info'); }
       const tankIds = [...new Set([...state.tanks.map(t => t.id), ...state.transactions.map(t => t.tankId), ...state.stockReports.map(r => r.tankId)].filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'id', { numeric: true }));
       fillSelect('rptTank', [['ALL', 'Semua tangki'], ...tankIds.map(id => [id, id])], 'ALL');
       const mats = [...new Set([...MATERIALS, ...state.transactions.map(txMat), ...state.stockReports.map(r => r.material)].filter(Boolean))];
@@ -2617,7 +2621,7 @@ function renderMaster() {
       XLSX.utils.book_append_sheet(wb, sheetOf(['Bulan', 'Stok Awal (Stock Report)', 'Masuk (Transaksi)', 'Keluar (Transaksi)', 'Stok Akhir Hitung', 'Stok Akhir (Stock Report)', 'Selisih'], c.rekon.map(m => [MONTHS[m.i] + ' ' + f.year, m.awal, m.in, m.out, m.calc, m.akhir, m.diff])), 'Rekonsiliasi_Stok');
       XLSX.utils.book_append_sheet(wb, sheetOf(['Tangki', ...c.months.map(m => MONTHS[m.i])], Object.entries(c.srTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => [tk, ...c.months.map(m => v[m.i])])), 'Stok_Akhir_Bulanan');
       XLSX.utils.book_append_sheet(wb, sheetOf(TX_HEAD, c.detail.map(txRow)), 'Detail_Transaksi');
-      XLSX.writeFile(wb, `report_transaksi_${f.year}_${MONTHS[c.m1]}-${MONTHS[c.m2]}.xlsx`);
+      XLSX.writeFile(wb, `report_transaksi_${f.from}_sd_${f.to}.xlsx`);
       showToast(`Excel report: ${c.detail.length} transaksi`, 'success');
     }
     function exportAllTransactionsExcel() {
