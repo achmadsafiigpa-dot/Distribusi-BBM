@@ -504,6 +504,9 @@
               <label class="px-2.5 py-1 rounded-lg bg-sky-600 text-white cursor-pointer">⬆ Upload departemen<input type="file" accept=".xlsx" class="hidden" onchange="uploadDept(this)" /></label></div>
             <div class="max-h-64 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Departemen</th><th>Divisi</th><th class="text-right">Liter</th></tr></thead><tbody id="dDept"></tbody></table></div></div>
 
+          <div class="panel rounded-xl p-3 text-[11px]"><div class="text-xs font-bold text-white mb-1">Analisa konsumsi (liter per HM / KM)</div><div class="text-slate-400 mb-2">Standar awal (uji coba) dari histori 2026. Mengikuti periode report; unit butuh minimal 2 pembacaan meter.</div>
+            <div class="max-h-72 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Unit</th><th>Kategori</th><th class="text-right">Selisih HM/KM</th><th class="text-right">Liter</th><th class="text-right">L per HM/KM</th><th class="text-right">Standar</th><th>Status</th></tr></thead><tbody id="dMeter"></tbody></table></div></div>
+
           <div id="rptKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -745,8 +748,9 @@
         <div><label class="text-slate-400 block mb-1">Material</label><select id="execMat" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"></select></div>
         <div class="grid grid-cols-2 gap-3">
           <div><label class="text-slate-400 block mb-1">Liter Keluar</label><input type="number" step="0.1" min="0.1" id="execLiters" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" /></div>
-          <div><label class="text-slate-400 block mb-1">HM / KM</label><input type="number" step="0.1" min="0" id="execHmKm" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" /></div>
+          <div><label class="text-slate-400 block mb-1" id="execHmLabel">HM / KM</label><input type="text" inputmode="decimal" id="execHmKm" oninput="checkMeter()" autocomplete="off" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" /></div>
         </div>
+        <div id="execMeterBox"><div id="execHmInfo" class="text-slate-400"></div><label class="flex items-center gap-2 mt-1 text-slate-300"><input type="checkbox" id="execReset" onchange="checkMeter()" /> Meter diganti / angka sebelumnya salah</label></div>
         <div id="execWarning" class="hidden p-2.5 rounded-xl bg-rose-950/60 border border-rose-700 text-rose-200"></div>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="closeExecModal()" class="px-4 py-2 rounded-xl bg-slate-800">Batal</button>
@@ -2080,6 +2084,82 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
 
     // Eksekusi pengisian
+    // ===== HM / KM =====
+    // Batas normal liter per HM (atau per KM), dari sebaran histori 2026 (persentil 10-90)
+    const METER_STD = { 'EXCAVATOR': [3.3, 14.3], 'BULLDOZER': [4.6, 22.6], 'MOTOR GRADER': [0.9, 12.4], 'COMPACTOR': [1.6, 7.8], 'TRACTOR': [0.4, 24.4], 'IRIGATION PUMP': [5.6, 9.5], 'DUMP TRUCK': [0.23, 0.82] };
+    const unitCat = code => String((state.units.find(u => u.code === code) || {}).category || '').trim().toUpperCase();
+    function meterType(code) {
+      const x = `${code} ${unitCat(code)}`.toUpperCase();
+      if (/GENSET|GENERATOR|ALKON|CHAIN ?SAW|TANDON|WATER ?PUMP|TRAILER|LIGHTING|OTHER|DISTRIBUSI/.test(x)) return '';
+      return /TRUCK|LIGHT VEHICLE|MOTOR(?! GRADER)|^LV|BUS/.test(x) ? 'KM' : 'HM';
+    }
+    // HM: maks. 1 angka desimal dengan KOMA. KM: angka bulat. Titik ditolak.
+    function parseMeter(text, type) {
+      const v = String(text).trim();
+      if (!(type === 'KM' ? /^\d{1,7}$/ : /^\d{1,6}(,\d)?$/).test(v)) return NaN;
+      return Number(v.replace(',', '.'));
+    }
+    const txOrder = t => `${t.date} ${timeOf(t)}`;
+    let meterCtx = { type: 'HM', prev: 0, ready: true };
+    async function initMeter(code) {
+      const type = meterType(code), ctx = meterCtx = { code, type, prev: 0, ready: !type };
+      const inp = document.getElementById('execHmKm');
+      document.getElementById('execMeterBox').classList.toggle('hidden', !type);
+      document.getElementById('execReset').checked = false;
+      inp.disabled = !type; inp.placeholder = type === 'KM' ? 'contoh: 45210' : type ? 'contoh: 1234,5' : 'Tidak ada meter';
+      document.getElementById('execHmLabel').textContent = type || 'HM / KM';
+      document.getElementById('execHmInfo').textContent = type ? 'Memuat angka sebelumnya…' : '';
+      if (!type) return;
+      let list = state.transactions.filter(t => t.unit === code);
+      if (CLOUD && sb) {
+        const { data, error } = await sb.from('fms_transactions').select('data').eq('data->>unit', code).order('tx_date', { ascending: false }).limit(200);
+        if (error) { if (meterCtx === ctx) document.getElementById('execHmInfo').textContent = 'Gagal memuat angka sebelumnya. Tutup lalu buka lagi.'; return; }
+        list = list.concat(data.map(r => r.data));
+      }
+      if (meterCtx !== ctx) return;
+      const last = list.filter(t => Number(t.hmKm) > 0).sort((a, b) => txOrder(b).localeCompare(txOrder(a)))[0];
+      ctx.prev = last ? Number(last.hmKm) : 0; ctx.ready = true; checkMeter();
+    }
+    function readMeter() {
+      const { type, prev, ready } = meterCtx, reset = document.getElementById('execReset').checked;
+      if (!type) return { value: 0, type };
+      if (!ready) return { error: 'Angka sebelumnya belum termuat.' };
+      const value = parseMeter(document.getElementById('execHmKm').value, type);
+      if (!(value > 0)) return { error: type === 'KM' ? 'KM harus angka bulat, tanpa titik atau koma.' : 'HM pakai KOMA untuk desimal (1 angka), tanpa titik. Contoh: 1234,5' };
+      if (!reset && value < prev) return { error: `${type} tidak boleh lebih rendah dari sebelumnya (${prev.toLocaleString('id-ID')}).` };
+      const d = value - prev, jump = !reset && prev && d > (type === 'KM' ? 3000 : 500) ? Math.round(d) : 0;
+      return { value, type, prev, reset, jump };
+    }
+    function checkMeter() {
+      if (!meterCtx.type || !meterCtx.ready) return;
+      const m = document.getElementById('execHmKm').value ? readMeter() : {}, el = document.getElementById('execHmInfo');
+      el.textContent = m.error || `${meterCtx.type} sebelumnya: ${meterCtx.prev ? meterCtx.prev.toLocaleString('id-ID') : 'belum ada'}`;
+      el.className = m.error ? 'text-rose-300' : 'text-slate-400';
+    }
+    function meterAnalysis(txs) {
+      const by = {};
+      txs.filter(t => Number(t.litersOut) > 0 && t.unit && meterType(t.unit)).forEach(t => (by[t.unit] = by[t.unit] || []).push(t));
+      return Object.entries(by).map(([unit, list]) => {
+        let prev = 0, pending = 0, dist = 0, liters = 0;
+        list.sort((a, b) => txOrder(a).localeCompare(txOrder(b))).forEach(t => {
+          const h = Number(t.hmKm) || 0; pending += Number(t.litersOut);
+          if (!h) return;
+          const d = h - prev;
+          if (prev && !t.meterReset && d > 0 && d <= (meterType(unit) === 'KM' ? 3000 : 500)) { dist += d; liters += pending; }
+          prev = h; pending = 0;
+        });
+        if (!dist) return null;
+        const cat = unitCat(unit), std = METER_STD[cat], ratio = liters / dist;
+        const status = !std ? 'Belum ada standar' : ratio > std[1] ? 'BOROS' : ratio < std[0] ? 'CEK DATA' : 'Normal';
+        return { unit, cat, dist, liters, ratio, std, status };
+      }).filter(Boolean).sort((a, b) => (b.status === 'BOROS') - (a.status === 'BOROS') || b.liters - a.liters);
+    }
+    function renderMeter() {
+      const g = id => document.getElementById(id).value, n = v => v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+      const rows = meterAnalysis(state.transactions.filter(t => t.date >= g('rptFrom') && t.date <= g('rptTo')));
+      document.getElementById('dMeter').innerHTML = rows.slice(0, 200).map(r => `<tr><td class="font-mono text-sky-300">${esc(r.unit)}</td><td>${esc(r.cat || '-')}</td><td class="text-right font-mono">${n(r.dist)}</td><td class="text-right font-mono">${n(r.liters)}</td><td class="text-right font-mono">${n(r.ratio)}</td><td class="text-right font-mono">${r.std ? `${n(r.std[0])} – ${n(r.std[1])}` : '-'}</td><td class="${r.status === 'BOROS' ? 'text-rose-300 font-bold' : r.status === 'Normal' ? 'text-emerald-300' : 'text-amber-300'}">${r.status}</td></tr>`).join('') || '<tr><td colspan="7">Belum cukup data meter di periode ini</td></tr>';
+    }
+
     function openExecModal(reqId, lineIdx) {
       const ses = currentSession();
       if (!isFuelman() || !ses) return showToast('Pengisian hanya untuk Fuelman / Driver FT setelah scan tangki dan pre-ops selesai', 'error');
@@ -2097,6 +2177,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('execLiters').max = rem;
       document.getElementById('execLiters').value = rem;
       document.getElementById('execHmKm').value = '';
+      initMeter(l.unitCode);
       document.getElementById('execWarning').classList.add('hidden');
       document.getElementById('execModal').classList.remove('hidden');
     }
@@ -2112,15 +2193,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const idx = parseInt(document.getElementById('execLineIdx').value, 10);
       const r = state.requests.find(x => x.id === document.getElementById('execReqId').value), l = r?.lines[idx];
       if (!tank || !r || !l || !lineEligible(r, l, idx, tank)) return fail('Unit tidak termasuk daftar pengisian tangki Anda.');
-      const liters = parseFloat(document.getElementById('execLiters').value), hmKm = parseFloat(document.getElementById('execHmKm').value);
+      const liters = parseFloat(document.getElementById('execLiters').value), meter = readMeter();
       const rem = remainOf(l);
       if (!(liters > 0)) return fail('Liter tidak valid.');
+      if (meter.error) return fail(meter.error);
+      if (meter.jump && !confirm(`Selisih ${meter.type} sangat besar (${meter.jump}). Angka sudah benar?`)) return;
       if (liters > rem + 0.001) return fail(`Diblokir: melebihi batas approved (${rem} L).`);
       const mat = document.getElementById('execMat').value || tankMats(tank)[0];
       if (liters > matStock(tank, mat) + 0.001) return fail(`Diblokir: stok ${mat} di tangki ${tank.id} hanya ${matStock(tank, mat)} L.`);
       adjustMat(tank, mat, -liters);
       l.filledLiters = Number(((Number(l.filledLiters) || 0) + liters).toFixed(2));
-      state.transactions.unshift({ ts: Date.now(), tx_ref: `${r.id}-${l.unitCode}-${Date.now().toString().slice(-4)}`, date: getTodayISO(), reqDate: r.date, reqId: r.id, tankId: tank.id, material: mat, shift: ses.shift, type: 'ISSUE', unit: l.unitCode, zone: l.location, blockLc: l.blockLc, hmKm: isNaN(hmKm) ? 0 : hmKm, litersIn: 0, litersOut: liters, yonyouDoc: l.yonyouDoc || r.yonyouDoc, sessionId: ses.id, fuelman: ses.fuelmanName });
+      state.transactions.unshift({ ts: Date.now(), tx_ref: `${r.id}-${l.unitCode}-${Date.now().toString().slice(-4)}`, date: getTodayISO(), reqDate: r.date, reqId: r.id, tankId: tank.id, material: mat, shift: ses.shift, type: 'ISSUE', unit: l.unitCode, zone: l.location, blockLc: l.blockLc, hmKm: meter.value, ...(meter.reset ? { meterReset: true, note: `Meter diganti/koreksi, sebelumnya ${meter.prev}` } : {}), litersIn: 0, litersOut: liters, yonyouDoc: l.yonyouDoc || r.yonyouDoc, sessionId: ses.id, fuelman: ses.fuelmanName });
       saveState(); closeExecModal(); renderAll(); showToast(`Pengisian ${liters} L ke ${l.unitCode} tercatat`, 'success');
     });
 
@@ -2671,6 +2754,7 @@ function renderMaster() {
       document.getElementById('rptStockMatrix').innerHTML = `<thead><tr>${th('Tangki')}${cols.map(i => th(MONTHS[i], 1)).join('')}</tr></thead><tbody>${Object.entries(c.srTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => `<tr>${td(esc(tk), 'font-mono text-sky-300')}${cols.map(i => td(v[i] == null ? '-' : fmtL(v[i]), 'text-right font-mono')).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="text-center text-slate-500 py-3">Belum ada data Stock Report</td></tr>`}</tbody>`;
       const LIM = 300, rows = c.detail.slice(-LIM).reverse();
       document.getElementById('rptDetailInfo').textContent = `${c.detail.length.toLocaleString('id-ID')} transaksi sesuai filter${c.detail.length > LIM ? `, ditampilkan ${LIM} terbaru. Download Excel untuk semuanya.` : '.'}`;
+      setTimeout(renderMeter, 0);
       document.getElementById('rptDetail').innerHTML = rows.map(t => `<tr>${td(esc(t.date))}${td(esc(timeOf(t) || '-'))}${td(esc(t.tx_ref), 'font-mono text-[10px]')}${td(esc(t.tankId), 'font-mono text-sky-300')}${td(esc(txMat(t)))}${td(esc(t.unit || '-'), 'font-mono')}${td(esc(t.hmKm || '-'), 'text-right font-mono')}${td(Number(t.litersIn) > 0 ? fmtL(t.litersIn) : '-', 'text-right font-mono text-emerald-400')}${td(Number(t.litersOut) > 0 ? fmtL(t.litersOut) : '-', 'text-right font-mono text-amber-300')}${td(esc(t.yonyouDoc || '-'))}${td(esc(t.giNo || '-'))}${td(esc(t.fuelman || '-'))}${isAdminAcc() ? `<td><button onclick="deleteTx('${esc(t.tx_ref)}')" class="px-2 py-0.5 rounded bg-rose-800 text-white text-[10px]">Hapus</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="12" class="text-center text-slate-500 py-4">Tidak ada transaksi pada filter ini</td></tr>';
       const cv = document.getElementById('chartRpt');
       if (cv && window.Chart) {
