@@ -468,6 +468,16 @@
 
         <!-- SECTION 6b: REPORT TRANSAKSI & STOCK -->
         <section id="tab-report" class="tab-panel hidden space-y-3">
+          <div id="dash" class="space-y-3 text-[11px]">
+            <div class="panel rounded-xl p-3 flex flex-wrap items-center gap-2"><b class="text-sm text-white">Stock saat ini</b>
+              <select id="dMat" onchange="dashLoad()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="">Semua material</option></select>
+              <select id="dPer" onchange="dashLoad()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="week">Minggu ini</option><option value="month" selected>Per hari (bulan dipilih)</option><option value="weekly">Per minggu (12 minggu)</option><option value="monthly">Per bulan (tahun ini)</option></select>
+              <input type="month" id="dMonth" onchange="dashLoad()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
+              <label class="px-2.5 py-1 rounded-lg bg-sky-600 text-white cursor-pointer">⬆ Upload departemen<input type="file" accept=".xlsx" class="hidden" onchange="uploadDept(this)" /></label></div>
+            <div class="grid lg:grid-cols-3 gap-3"><div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Stock per material</div><div class="h-56"><canvas id="dPie"></canvas></div></div><div class="lg:col-span-2"><div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Tangki yang masih ada stock</div><div id="dTanks" class="max-h-56 overflow-y-auto grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div><div id="dNote" class="text-amber-300 pt-1"></div></div></div></div>
+            <div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Trend pemakaian unit (liter)</div><div class="h-56"><canvas id="dTrend"></canvas></div></div>
+            <div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Pemakaian per departemen / divisi</div><div class="max-h-64 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Departemen</th><th>Divisi</th><th class="text-right">Liter</th></tr></thead><tbody id="dDept"></tbody></table></div></div>
+          </div>
           <div class="panel rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div><div class="text-sm font-bold text-white">Report Transaksi &amp; Stock per Tangki</div><div class="text-[11px] text-slate-400">Rekap per tangki dan material berdasarkan rentang tanggal (dalam satu tahun). Semua tabel bisa didownload ke Excel.</div></div>
@@ -2615,6 +2625,7 @@ function renderMaster() {
     }
     function renderReport() {
       const tab = document.getElementById('tab-report'); if (!tab || tab.classList.contains('hidden')) return;
+      dashLoad();
       const today = getTodayISO(), nowY = today.slice(0, 4);
       const eFrom = document.getElementById('rptFrom'), eTo = document.getElementById('rptTo');
       if (!eFrom.value) eFrom.value = CLOUD ? today.slice(0, 7) + '-01' : nowY + '-01-01';
@@ -3100,6 +3111,52 @@ function renderAll() {
         const a = state.accounts.find(v => (v.email || '').toLowerCase() === x.email);
         return `<tr><td class="whitespace-nowrap">${esc(new Date(x.at).toLocaleString('id-ID'))}</td><td>${esc(a ? a.name : x.email || 'SQL Editor')}</td><td>${esc(logAction(x))}</td><td class="font-mono">${esc(x.doc_id)}</td><td class="text-slate-400">${esc(logDiff(x))}</td></tr>`;
       }).join('') || '<tr><td colspan="5">Belum ada log</td></tr>';
+    }
+  </script>
+<script>
+    let dashKey = '', dashRef = null; const dCharts = {};
+    function dChart(id, type, labels, data, colors) {
+      if (dCharts[id]) dCharts[id].destroy();
+      dCharts[id] = new Chart(document.getElementById(id), { type, data: { labels, datasets: [{ label: 'Liter', data, backgroundColor: colors }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: type === 'pie', labels: { color: '#cbd5e1' } } } } });
+    }
+    async function dashLoad() {
+      if (!CLOUD || !sb || !cloudReady || !window.Chart) return;
+      const mat = document.getElementById('dMat'), per = document.getElementById('dPer').value, mEl = document.getElementById('dMonth');
+      const today = getTodayISO(); if (!mEl.value) mEl.value = today.slice(0, 7);
+      const key = [mat.value, per, mEl.value, today].join('|'); if (key === dashKey && dashRef === balCache) return; dashKey = key; dashRef = balCache;
+      const back = n => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+      const monday = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
+      const range = { week: [monday(today), today], month: [mEl.value + '-01', mEl.value + '-31'], weekly: [monday(back(77)), today], monthly: [today.slice(0, 4) + '-01-01', today] }[per];
+      const [a, b] = await Promise.all([sb.rpc('fms_dash_stock'), sb.rpc('fms_dash_flow', { p_from: range[0], p_to: range[1], p_mat: mat.value })]);
+      if (a.error || b.error) { dashKey = ''; return cloudError(a.error || b.error); }
+      const stock = a.data || [], mats = [...new Set(stock.map(x => x.material))].sort(), keep = mat.value;
+      mat.innerHTML = '<option value="">Semua material</option>' + mats.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join(''); mat.value = keep;
+      const pos = stock.filter(x => Number(x.qty) > 0), fmt = v => Math.round(v).toLocaleString('id-ID');
+      const sum = (rows, k) => rows.reduce((o, x) => { o[k(x)] = (o[k(x)] || 0) + Number(x.qty); return o; }, {});
+      const byMat = sum(pos, x => x.material);
+      dChart('dPie', 'pie', Object.keys(byMat), Object.values(byMat), ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#94a3b8']);
+      document.getElementById('dTanks').innerHTML = pos.filter(x => !keep || x.material === keep).sort((x, y) => y.qty - x.qty).map(x => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800"><b class="font-mono text-sky-300">${esc(x.tank)}</b> <span class="text-slate-400">${esc(x.material)}</span><div class="font-mono text-emerald-400 text-sm">${fmt(x.qty)} L</div></div>`).join('') || '<div class="text-slate-500">Tidak ada stock</div>';
+      const neg = stock.filter(x => Number(x.qty) < 0 && (!keep || x.material === keep));
+      document.getElementById('dNote').textContent = neg.length ? `⚠ Saldo minus (cek stok awal/penerimaan): ${neg.map(x => `${x.tank} ${x.material} ${fmt(x.qty)} L`).join(', ')}` : '';
+      const flow = b.data || [];
+      const t = sum(flow, x => per === 'monthly' ? x.date.slice(0, 7) : per === 'weekly' ? monday(x.date) : x.date), keys = Object.keys(t).sort();
+      dChart('dTrend', 'bar', keys, keys.map(k => t[k]), '#38bdf8');
+      const dep = sum(flow, x => x.dept + '|' + x.divisi);
+      document.getElementById('dDept').innerHTML = Object.entries(dep).sort((x, y) => y[1] - x[1]).map(([k, v]) => { const [d, v2] = k.split('|'); return `<tr><td>${esc(d)}</td><td>${esc(v2)}</td><td class="text-right font-mono">${fmt(v)}</td></tr>`; }).join('') || '<tr><td colspan="3">Tidak ada pemakaian</td></tr>';
+    }
+    async function uploadDept(input) {
+      const f = input.files[0]; input.value = '';
+      if (!f) return; if (!isAdminAcc()) return showToast('Khusus ADMIN', 'error');
+      try {
+        const wb = XLSX.read(await f.arrayBuffer()), seen = new Map();
+        XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }).forEach(r => {
+          const unit = String(r['Kode Unit']).trim().toUpperCase(), departemen = String(r['Departemen']).trim(), divisi = String(r['Divisi']).trim();
+          if (unit && (departemen || divisi)) seen.set(unit, { unit, departemen, divisi });
+        });
+        const rows = [...seen.values()]; if (!rows.length) return showToast('Kolom Departemen/Divisi masih kosong', 'warn');
+        const { error } = await sb.from('fms_unit_dept').upsert(rows); if (error) throw error;
+        dashKey = ''; dashLoad(); showToast(rows.length + ' unit tersimpan', 'success');
+      } catch (e) { cloudError(e); }
     }
   </script>
 </body>
