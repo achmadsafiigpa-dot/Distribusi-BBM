@@ -122,6 +122,13 @@
 
         <div class="flex items-center gap-1.5 shrink-0">
           <select id="accountSwitcher" onchange="switchAccount(this.value)" class="bg-slate-900 border border-slate-700 text-slate-100 text-[11px] rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-sky-500"></select>
+          <button id="btnPass" onclick="openPass()" class="px-2 py-1 rounded-md bg-slate-800 border border-slate-700 text-[11px] hover:bg-slate-700">Ganti password</button>
+          <dialog id="passDlg" class="bg-slate-900 text-slate-200 border border-slate-700 rounded-xl p-4 w-72 text-xs">
+            <div class="font-bold text-sm mb-2">Ganti password</div><div id="passMsg" class="mb-2 text-amber-300"></div>
+            <input type="password" id="passNew" placeholder="Password baru (min. 6 karakter)" autocomplete="new-password" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 mb-2" />
+            <input type="password" id="passNew2" placeholder="Ulangi password baru" autocomplete="new-password" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 mb-3" />
+            <div class="flex justify-end gap-2"><button type="button" onclick="document.getElementById('passDlg').close()" class="px-3 py-1 rounded-lg bg-slate-800">Batal</button><button type="button" onclick="savePass()" class="px-3 py-1 rounded-lg bg-sky-600 text-white">Simpan</button></div>
+          </dialog>
           <button id="btnLogout" onclick="cloudSignOut()" class="hidden px-2 py-1 rounded-md bg-slate-800 border border-slate-700 text-[11px] hover:bg-slate-700">Keluar</button>
         </div>
       </header>
@@ -3017,10 +3024,27 @@ function renderAll() {
       return `REQ-${key.slice(4)}-${String(n).padStart(3, '0')}`;
     }
     function cloudSignOut() { if (sb) sb.auth.signOut(); }
+    const DEFAULT_PASS = '123456';
+    function openPass(msg) {
+      if (!CLOUD || !sb) return showToast('Ganti password hanya untuk mode login', 'warn');
+      document.getElementById('passNew').value = document.getElementById('passNew2').value = '';
+      document.getElementById('passMsg').textContent = msg || '';
+      const d = document.getElementById('passDlg'); if (!d.open) d.showModal();
+    }
+    async function savePass() {
+      const a = document.getElementById('passNew').value, b = document.getElementById('passNew2').value, m = document.getElementById('passMsg');
+      if (a.length < 6) return m.textContent = 'Minimal 6 karakter.';
+      if (a !== b) return m.textContent = 'Kedua password tidak sama.';
+      if (a === DEFAULT_PASS) return m.textContent = 'Jangan pakai password awal.';
+      const { error } = await sb.auth.updateUser({ password: a });
+      if (error) return m.textContent = authMsg(error);
+      document.getElementById('passDlg').close(); showToast('Password berhasil diganti', 'success');
+    }
     document.getElementById('loginForm').addEventListener('submit', async e => {
       e.preventDefault();
       const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('loginEmail').value.trim(), password: document.getElementById('loginPass').value });
       if (error) document.getElementById('loginMsg').textContent = authMsg(error);
+      else if (document.getElementById('loginPass').value === DEFAULT_PASS) setTimeout(() => openPass('Anda masih memakai password awal. Silakan ganti.'), 1500);
     });
     async function cloudRegister() {
       const em = document.getElementById('loginEmail').value.trim(), pw = document.getElementById('loginPass').value;
