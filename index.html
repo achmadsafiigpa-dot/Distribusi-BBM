@@ -325,16 +325,13 @@
                     <input type="text" id="topupSeal" placeholder="Segel baru" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" />
                     <button type="submit" class="col-span-2 sm:col-span-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white">Catat Topup</button>
                   </form>
-                  <div id="fmInList" class="space-y-1.5 text-[11px]"></div>
                 </div>
               </details>
             </div>
           </div>
 
           <div id="fmMonitor" class="hidden space-y-3">
-            <div class="panel rounded-xl px-3 py-2 text-[11px] text-slate-400">Pantauan fuelman, hanya lihat. Pre-ops dan pengisian dikerjakan oleh akun Fuelman atau Driver FT.</div>
-            <details open class="panel rounded-xl"><summary class="px-3 py-2.5 cursor-pointer text-xs font-bold text-white">Transaksi OUT</summary><div id="monOutList" class="p-3 pt-0 space-y-1.5 text-[11px]"></div></details>
-            <details class="panel rounded-xl"><summary class="px-3 py-2.5 cursor-pointer text-xs font-bold text-white">Transaksi IN</summary><div id="monInList" class="p-3 pt-0 space-y-1.5 text-[11px]"></div></details>
+            <div class="panel rounded-xl px-3 py-2 text-[11px] text-slate-400">Pantauan sesi dan pre-ops fuelman.</div>
             <details class="panel rounded-xl"><summary class="px-3 py-2.5 cursor-pointer text-xs font-bold text-white">Sesi &amp; pre-ops fuelman</summary><div id="monSesList" class="p-3 pt-0 space-y-1.5 text-[11px]"></div></details>
           </div>
         </section>
@@ -1977,7 +1974,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('fmOps').classList.toggle('hidden', step !== 3);
       if (step === 1) {
         const mine = state.tanks.filter(t => onTank(t, acc));
-        document.getElementById('fmAssigned').textContent = mine.length ? 'Tangki penugasan Anda: ' + mine.map(t => t.id).join(', ') : 'Anda belum ditugaskan ke tangki mana pun. Minta admin mengisinya di Master DB › Tangki & FT.';
+        document.getElementById('fmAssigned').textContent = acc.role === 'ADMIN' ? 'Admin: bisa membuka semua tangki.' : mine.length ? 'Tangki penugasan Anda: ' + mine.map(t => t.id).join(', ') : 'Anda belum ditugaskan ke tangki mana pun. Minta admin mengisinya di Master DB › Tangki & FT.';
       }
       {
         const box = document.getElementById('fmOpenSes'), os = mySessions();
@@ -2052,7 +2049,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       { const tm = document.getElementById('topupMat'), keep = tm.value; tm.innerHTML = tankMats(tank).map(m => `<option value="${esc(m)}">${esc(m)} (${matStock(tank, m).toLocaleString('id-ID')} L)</option>`).join(''); if (tankMats(tank).includes(keep)) tm.value = keep; }
       const ins = state.transactions.filter(t => t.type === 'TOPUP' && t.tankId === tank.id && t.sessionId === ses.id);
       document.getElementById('fmInBadge').textContent = ins.length ? `${ins.length} topup shift ini` : '';
-      document.getElementById('fmInList').innerHTML = ins.map(t => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex justify-between"><span>${esc(t.unit)} · ${esc(t.yonyouDoc)}</span><b class="font-mono text-emerald-400">+${esc(t.litersIn)} L</b></div>`).join('') || '<div class="text-slate-500">Belum ada topup pada shift ini.</div>';
     }
 
     // Eksekusi pengisian
@@ -2154,8 +2150,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     // Pantauan untuk non-fuelman (ADMIN, WAREHOUSE, dll): hanya lihat
     function renderMonitor() {
       const row = (t, out) => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex flex-wrap justify-between gap-2"><span><b class="font-mono text-sky-300">${esc(t.tankId)}</b> · ${esc(t.date)} · ${esc(t.unit)}${t.fuelman ? ' · ' + esc(t.fuelman) : ''}</span><b class="font-mono ${out ? 'text-amber-300' : 'text-emerald-400'}">${out ? '-' + esc(t.litersOut) : '+' + esc(t.litersIn)} L</b></div>`;
-      document.getElementById('monOutList').innerHTML = state.transactions.filter(t => t.litersOut > 0).slice(0, 60).map(t => row(t, true)).join('') || '<div class="text-slate-500">Belum ada transaksi OUT.</div>';
-      document.getElementById('monInList').innerHTML = state.transactions.filter(t => t.litersIn > 0).slice(0, 60).map(t => row(t, false)).join('') || '<div class="text-slate-500">Belum ada transaksi IN.</div>';
       document.getElementById('monSesList').innerHTML = state.sessions.slice(0, 40).map(x => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-0.5"><div class="flex flex-wrap justify-between gap-2"><span><b class="font-mono text-sky-300">${esc(x.tankId)}</b> · ${esc(x.fuelmanName)} · ${esc(x.date)} ${esc(x.shift)}${x.scanVia === 'KODE' ? ' · <span class="text-amber-300">kode cadangan</span>' : ''}</span><span class="${x.status === 'OPEN' ? 'text-emerald-300' : 'text-slate-400'}">${x.status === 'OPEN' ? 'BERJALAN' : 'SELESAI'}</span></div><div class="text-slate-400">Sounding ${esc(x.sounding.start)}${x.sounding.end != null ? ' → ' + esc(x.sounding.end) : ''} · Segel ${esc(x.seal.start)}${x.seal.end ? ' → ' + esc(x.seal.end) : ''} · Inlet ${esc(x.inlet.start)}${x.inlet.end != null ? ' → ' + esc(x.inlet.end) : ''}${x.variance != null ? ` · Selisih totalisator ${esc(x.variance)} L` : ''}</div>${(x.issues || []).length ? `<div class="text-amber-300">Temuan: ${esc(x.issues.join('; '))}${x.note ? ' · ' + esc(x.note) : ''}</div>` : ''}</div>`).join('') || '<div class="text-slate-500">Belum ada sesi fuelman.</div>';
     }
 
