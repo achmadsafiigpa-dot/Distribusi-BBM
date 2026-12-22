@@ -2998,8 +2998,11 @@ function renderAll() {
       const em = document.getElementById('loginEmail').value.trim(), pw = document.getElementById('loginPass').value;
       if (!em || pw.length < 6) { document.getElementById('loginMsg').textContent = 'Isi email dan password (min. 6 karakter) lalu tekan Daftar.'; return; }
       const { data, error } = await sb.auth.signUp({ email: em, password: pw });
-      if (error) document.getElementById('loginMsg').textContent = authMsg(error);
-      else if (!data.session) document.getElementById('loginMsg').textContent = 'Akun dibuat. Cek email untuk konfirmasi, lalu Masuk.';
+      const msg = document.getElementById('loginMsg');
+      if (error) msg.textContent = authMsg(error);
+      else if (data.user && data.user.identities && data.user.identities.length === 0) msg.textContent = 'Email ini SUDAH terdaftar. Tekan Masuk (bukan Daftar). Lupa password? Tekan Lupa password.';
+      else if (!data.session) msg.textContent = 'Akun dibuat, tetapi menunggu konfirmasi email. Minta admin mematikan "Confirm email" di Supabase (Authentication > Providers > Email).';
+      else msg.textContent = 'Akun dibuat. Jika email ini belum didaftarkan admin di Master DB › Akun & Role, data belum bisa dibuka.';
     }
     async function cloudReset() {
       const em = document.getElementById('loginEmail').value.trim();
