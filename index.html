@@ -1393,8 +1393,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
               ${!isLocked && canRequest ? `<button onclick="openNewRequestModal('${esc(r.id)}')" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px]">Edit</button>` : (isLocked ? `<span class="px-2 py-1 rounded bg-slate-800/80 text-slate-500 text-[10px]">🔒 Terkunci</span>` : '')}
               ${isAdminAcc() && r.status !== 'DRAFT' ? `<button onclick="deleteRequest('${esc(r.id)}')" class="px-2 py-1 rounded bg-rose-800 text-white text-[10px]">Hapus</button>` : ''}
               ${r.status === 'PENDING_APPROVAL' && canRequest ? `<button onclick="followUpApproval('${esc(r.id)}')" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px]">Follow up approve</button>` : ''}
-              ${['APPROVED', 'YONYOU_LINKED'].includes(r.status) && canYonyou ? `<button onclick="openYonyouModal('${esc(r.id)}')" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px]">Input Yonyou</button>` : ''}
-              ${r.status === 'YONYOU_LINKED' && canYonyou ? `<button onclick="printBps('${esc(r.id)}')" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px]">🖨 BPS</button>` : ''}
+              ${['APPROVED', 'YONYOU_LINKED'].includes(r.status) && canYonyou && myKtu(r) ? `<button onclick="openYonyouModal('${esc(r.id)}')" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px]">Input Yonyou</button>` : ''}
+              ${r.status === 'YONYOU_LINKED' && canYonyou && myKtu(r) ? `<button onclick="printBps('${esc(r.id)}')" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px]">🖨 BPS</button>` : ''}
               ${r.status === 'DRAFT' && canRequest ? `
                 <button onclick="deleteDraft('${esc(r.id)}')" class="px-2 py-1 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px]">Hapus</button>
               ` : (canRequest ? `<button onclick="duplicateRequest('${esc(r.id)}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px]">Duplikat</button>` : '')}
@@ -1555,7 +1555,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     // Yonyou KTU (Modal di Request BBM + Sinkronisasi)
     function openYonyouModal(id) {
       if (!requireRole(['KTU'], 'Input Nomor Dokumen Yonyou')) return;
-      const r = state.requests.find(x => x.id === id);
+      const r = state.requests.find(x => x.id === id); if (denyKtu(r)) return;
       if (!r) return;
       document.getElementById('ynyReqId').value = r.id;
       document.getElementById('ynyBulkInput').value = r.yonyouDoc || '';
@@ -1596,7 +1596,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
     function saveYonyouFromModal() {
       if (!requireRole(['KTU'], 'Simpan Nomor Dokumen Yonyou')) return;
-      const r = state.requests.find(x => x.id === document.getElementById('ynyReqId').value);
+      const r = state.requests.find(x => x.id === document.getElementById('ynyReqId').value); if (denyKtu(r)) return;
       if (!r) return;
       const docs = [];
       document.querySelectorAll('#ynyLinesBody .yny-line').forEach(tr => {
@@ -1618,7 +1618,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function renderYonyouTable() {
       const tbody = document.getElementById('yonyouTableBody');
       if (!tbody) return;
-      const rows = state.requests.filter(r => ['APPROVED', 'YONYOU_LINKED'].includes(r.status));
+      const rows = state.requests.filter(r => ['APPROVED', 'YONYOU_LINKED'].includes(r.status) && myKtu(r));
       tbody.innerHTML = rows.map(r => `
         <tr>
           <td class="py-2 px-2 font-mono text-white">${esc(r.id)}</td>
@@ -1636,7 +1636,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!requireRole(['KTU'], 'Simpan Nomor Dokumen Yonyou')) return;
       const doc = (document.getElementById('yny-' + id)?.value || '').trim().toUpperCase();
       if (!doc) return showToast('Masukkan nomor Yonyou', 'warn');
-      const r = state.requests.find(x => x.id === id);
+      const r = state.requests.find(x => x.id === id); if (denyKtu(r)) return;
       r.yonyouDoc = doc; r.status = 'YONYOU_LINKED'; r.yonyouBy = getActiveAccount().name; r.yonyouAt = new Date().toISOString();
       saveState(); renderAll(); showToast(`Yonyou ${doc} tersimpan`, 'success');
     }
@@ -1837,7 +1837,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const q = (document.getElementById('ktuSearch').value || '').toLowerCase();
       const f = document.getElementById('ktuFilter').value;
       const canKtu = hasRole('KTU');
-      const rows = state.requests.filter(r => ['APPROVED', 'YONYOU_LINKED'].includes(r.status) && (f === 'ALL' || r.status === f)
+      const rows = state.requests.filter(r => ['APPROVED', 'YONYOU_LINKED'].includes(r.status) && myKtu(r) && (f === 'ALL' || r.status === f)
         && (!q || [r.id, r.division, r.requestorName, r.yonyouDoc, ...r.lines.map(l => l.unitCode)].join(' ').toLowerCase().includes(q)));
       tbody.innerHTML = rows.map(r => {
         const appL = r.lines.reduce((a, l) => a + approvedOf(l), 0);
@@ -1858,7 +1858,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     function printBps(id) {
       if (!requireRole(['KTU'], 'Cetak BPS')) return;
-      const r = state.requests.find(x => x.id === id); if (!r) return;
+      const r = state.requests.find(x => x.id === id); if (denyKtu(r)) return; if (!r) return;
       if (r.status !== 'YONYOU_LINKED' || !r.yonyouDoc) return showToast('Input nomor Yonyou dulu sebelum mencetak BPS', 'warn');
       const lines = r.lines.filter(l => approvedOf(l) > 0);
       const total = lines.reduce((a, l) => a + approvedOf(l), 0);
@@ -1917,7 +1917,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const isFuelman = () => hasRole(...OPERATOR_ROLES);
     const onTank = (t, a) => a.role === 'ADMIN' || (t.fuelmanIds || []).includes(a.id);
     const sameTxt = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-    const myApproval = (r, a) => a.role !== 'MANAGER' || sameTxt(r.division, a.division) || sameTxt(r.manager, a.name);
+    const inDivs = (r, a) => String(a.division || '').split(',').some(d => sameTxt(d, r.division));
+    const myApproval = (r, a) => a.role !== 'MANAGER' || inDivs(r, a) || sameTxt(r.manager, a.name);
+    // KTU hanya boleh memproses Yonyou untuk divisi yang dipegangnya, mis. "LD, RDM"
+    const myKtu = r => { const a = getActiveAccount(); return a.role !== 'KTU' || inDivs(r, a); };
+    const denyKtu = r => r && !myKtu(r) && (showToast('Request ini di luar divisi KTU Anda', 'error'), true);
     function followUpApproval(id) {
       const r = state.requests.find(x => x.id === id); if (!r) return;
       const mgr = state.accounts.filter(a => a.role === 'MANAGER');
