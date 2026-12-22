@@ -468,16 +468,6 @@
 
         <!-- SECTION 6b: REPORT TRANSAKSI & STOCK -->
         <section id="tab-report" class="tab-panel hidden space-y-3">
-          <div id="dash" class="space-y-3 text-[11px]">
-            <div class="panel rounded-xl p-3 flex flex-wrap items-center gap-2"><b class="text-sm text-white">Stock saat ini</b>
-              <select id="dMat" onchange="dashLoad()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="">Semua material</option></select>
-              <select id="dPer" onchange="dashLoad()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="week">Minggu ini</option><option value="month" selected>Per hari (bulan dipilih)</option><option value="weekly">Per minggu (12 minggu)</option><option value="monthly">Per bulan (tahun ini)</option></select>
-              <input type="month" id="dMonth" onchange="dashLoad()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
-              <label class="px-2.5 py-1 rounded-lg bg-sky-600 text-white cursor-pointer">⬆ Upload departemen<input type="file" accept=".xlsx" class="hidden" onchange="uploadDept(this)" /></label></div>
-            <div class="grid lg:grid-cols-3 gap-3"><div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Stock per material</div><div class="h-56"><canvas id="dPie"></canvas></div></div><div class="lg:col-span-2"><div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Tangki yang masih ada stock</div><div id="dTanks" class="max-h-56 overflow-y-auto grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div><div id="dNote" class="text-amber-300 pt-1"></div></div></div></div>
-            <div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Trend pemakaian unit (liter)</div><div class="h-56"><canvas id="dTrend"></canvas></div></div>
-            <div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Pemakaian per departemen / divisi</div><div class="max-h-64 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Departemen</th><th>Divisi</th><th class="text-right">Liter</th></tr></thead><tbody id="dDept"></tbody></table></div></div>
-          </div>
           <div class="panel rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div><div class="text-sm font-bold text-white">Report Transaksi &amp; Stock per Tangki</div><div class="text-[11px] text-slate-400">Rekap per tangki dan material berdasarkan rentang tanggal (dalam satu tahun). Semua tabel bisa didownload ke Excel.</div></div>
@@ -498,6 +488,11 @@
               <input type="search" id="rptQ" oninput="renderReport()" placeholder="Cari unit / ref / Yonyou / GI" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 w-48" />
             </div>
           </div>
+
+          <div class="panel rounded-xl p-3 text-[11px]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="text-xs font-bold text-white">Pemakaian per departemen / divisi</div>
+              <label class="px-2.5 py-1 rounded-lg bg-sky-600 text-white cursor-pointer">⬆ Upload departemen<input type="file" accept=".xlsx" class="hidden" onchange="uploadDept(this)" /></label></div>
+            <div class="max-h-64 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Departemen</th><th>Divisi</th><th class="text-right">Liter</th></tr></thead><tbody id="dDept"></tbody></table></div></div>
 
           <div id="rptKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
 
@@ -521,20 +516,18 @@
         <!-- SECTION 7: DASHBOARD & HISTORI -->
         <section id="tab-dashboard" class="tab-panel hidden space-y-3">
           <div class="grid grid-cols-2 lg:grid-cols-5 gap-2" id="kpiGrid"></div>
+          <div class="panel rounded-xl p-3 space-y-2 text-[11px]">
+            <div class="text-xs font-bold text-white">Stock per material <span class="font-normal text-slate-400">(klik material untuk lihat storage)</span></div>
+            <div id="dMats" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+            <div id="dTanks" class="overflow-x-auto"></div><div id="dNote" class="text-amber-300"></div></div>
+          <div class="panel rounded-xl p-3 flex flex-wrap items-center gap-2 text-[11px]"><b class="text-xs text-white">Filter pemakaian</b>
+            <select id="dMat" onchange="dashLoad()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="">Semua material</option></select>
+            <select id="dPer" onchange="dashLoad()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="week">Minggu ini</option><option value="month" selected>Per hari (bulan dipilih)</option><option value="weekly">Per minggu (12 minggu)</option><option value="monthly">Per bulan (tahun ini)</option></select>
+            <input type="month" id="dMonth" onchange="dashLoad()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /></div>
+          <div class="panel rounded-xl p-3 "><div class="text-xs font-bold text-white mb-2">Trend pemakaian unit (liter)</div><div class="h-56"><canvas id="dTrend"></canvas></div></div>
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div class="panel rounded-xl p-3 lg:col-span-2"><div class="h-52"><canvas id="chartStock"></canvas></div></div>
+            <div class="panel rounded-xl p-3 lg:col-span-2 text-[11px]"><div class="text-xs font-bold text-white mb-2">Top 10 konsumsi unit (tanpa distribusi / transfer tangki)</div><div class="overflow-x-auto"><table class="w-full tbl text-left"><thead><tr><th>#</th><th>Unit</th><th class="text-right">Pengisian</th><th class="text-right">Liter</th></tr></thead><tbody id="dTop"></tbody></table></div></div>
             <div class="panel rounded-xl p-3"><div class="h-52"><canvas id="chartZone"></canvas></div></div>
-          </div>
-          <div class="panel rounded-xl p-3 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-bold text-white">Histori Transaksi</span>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full tbl text-left">
-                <thead><tr><th>Ref</th><th>Tanggal</th><th>Tangki</th><th>Unit</th><th class="text-right">In</th><th class="text-right">Out</th><th>Yonyou</th></tr></thead>
-                <tbody id="historyTableBody"></tbody>
-              </table>
-            </div>
           </div>
         </section>
       </main>
@@ -2450,17 +2443,14 @@ function renderMaster() {
       const drafts = state.requests.filter(r => r.status === 'DRAFT').length;
       const pending = state.requests.filter(r => r.status === 'PENDING_APPROVAL').length;
       document.getElementById('kpiGrid').innerHTML = `
-        <div class="glass-card rounded-2xl p-4"><div class="text-xs text-slate-400">Total Stok</div><div class="text-xl font-extrabold text-emerald-400">${Math.round(totalStock).toLocaleString('id-ID')} L</div></div>
+        <div class="glass-card rounded-2xl p-4"><div class="text-xs text-slate-400">Total Stok</div><div id="kpiStok" class="text-xl font-extrabold text-emerald-400">${Math.round(totalStock).toLocaleString('id-ID')} L</div></div>
         <div class="glass-card rounded-2xl p-4"><div class="text-xs text-slate-400">Total Keluar</div><div class="text-xl font-extrabold text-sky-300">${Math.round(totalOut).toLocaleString('id-ID')} L</div></div>
         <div class="glass-card rounded-2xl p-4"><div class="text-xs text-slate-400">Draft</div><div class="text-xl font-extrabold text-slate-200">${drafts}</div></div>
         <div class="glass-card rounded-2xl p-4"><div class="text-xs text-slate-400">Pending Approval</div><div class="text-xl font-extrabold text-amber-300">${pending}</div></div>
         <div class="glass-card rounded-2xl p-4 col-span-2 lg:col-span-1"><div class="text-xs text-slate-400">Master Unit</div><div class="text-xl font-extrabold text-indigo-300">${state.units.length}</div></div>
       `;
-      document.getElementById('historyTableBody').innerHTML = state.transactions.slice(0, 100).map(t => `<tr><td class="py-1.5 px-2 font-mono">${esc(t.tx_ref)}</td><td class="py-1.5 px-2">${esc(t.date)}</td><td class="py-1.5 px-2 text-sky-300">${esc(t.tankId)}</td><td class="py-1.5 px-2">${esc(t.unit)}</td><td class="py-1.5 px-2 text-right text-emerald-400">${t.litersIn || '-'}</td><td class="py-1.5 px-2 text-right text-amber-300">${t.litersOut || '-'}</td><td class="py-1.5 px-2 font-mono">${esc(t.yonyouDoc || '-')}</td></tr>`).join('');
 
-      const ctxS = document.getElementById('chartStock').getContext('2d');
-      if (chartStockInstance) chartStockInstance.destroy();
-      chartStockInstance = new Chart(ctxS, { type: 'bar', data: { labels: state.tanks.map(t => t.id), datasets: [{ label: 'Stok (L)', data: state.tanks.map(t => t.stock), backgroundColor: '#0ea5e9', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+      dashLoad();
 
       const zones = ['F1','F2','F3','F4','F5','Fuel Station'];
       const ctxZ = document.getElementById('chartZone').getContext('2d');
@@ -2625,7 +2615,7 @@ function renderMaster() {
     }
     function renderReport() {
       const tab = document.getElementById('tab-report'); if (!tab || tab.classList.contains('hidden')) return;
-      dashLoad();
+      deptLoad();
       const today = getTodayISO(), nowY = today.slice(0, 4);
       const eFrom = document.getElementById('rptFrom'), eTo = document.getElementById('rptTo');
       if (!eFrom.value) eFrom.value = CLOUD ? today.slice(0, 7) + '-01' : nowY + '-01-01';
@@ -3114,35 +3104,66 @@ function renderAll() {
     }
   </script>
 <script>
-    let dashKey = '', dashRef = null; const dCharts = {};
+    let dashSeq = 0, dashKey = '', dashRef = null, dashStock = [], dashMat = ''; const dCharts = {};
     function dChart(id, type, labels, data, colors) {
       if (dCharts[id]) dCharts[id].destroy();
-      dCharts[id] = new Chart(document.getElementById(id), { type, data: { labels, datasets: [{ label: 'Liter', data, backgroundColor: colors }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: type === 'pie', labels: { color: '#cbd5e1' } } } } });
+      dCharts[id] = new Chart(document.getElementById(id), { type, data: { labels, datasets: [{ label: 'Liter', data, backgroundColor: colors }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } } } });
     }
+    const dFmt = v => Math.round(v).toLocaleString('id-ID');
+    const dSum = (rows, k) => rows.reduce((o, x) => { o[k(x)] = (o[k(x)] || 0) + Number(x.qty); return o; }, {});
+    // Bukan konsumsi unit: distribusi ke FT, transfer/mutasi antar tangki, stock awal, atau tujuan = ID tangki
+    function isUnitUse(unit) {
+      const u = String(unit || '').trim().toUpperCase(), key = v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!u || u === '-' || /DISTRIBUSI|TRANSFER|MUTASI|STOC?K\s*AWAL|TOP\s*UP/.test(u)) return false;
+      return !state.tanks.some(t => key(t.id) === key(u));
+    }
+    function renderStock() {
+      const mats = dSum(dashStock.filter(x => Number(x.qty) > 0), x => x.material);
+      if (!mats[dashMat]) dashMat = '';
+      document.getElementById('dMats').innerHTML = Object.entries(mats).sort((a, b) => b[1] - a[1]).map(([m, v]) => `<button data-m="${esc(m)}" onclick="dashMat = dashMat === this.dataset.m ? '' : this.dataset.m; renderStock()" class="p-2 rounded-lg text-left bg-slate-900 border ${m === dashMat ? 'border-sky-400' : 'border-slate-800'}"><div class="text-slate-400">${esc(m)}</div><div class="font-mono text-emerald-400 text-base font-bold">${dFmt(v)} L</div></button>`).join('') || '<div class="text-slate-500">Tidak ada stock</div>';
+      const rows = dashStock.filter(x => x.material === dashMat && Number(x.qty) > 0).sort((a, b) => b.qty - a.qty);
+      document.getElementById('dTanks').innerHTML = !dashMat ? '' : `<table class="w-full tbl text-left"><thead><tr><th>Storage</th><th>Nama</th><th class="text-right">Liter</th><th class="text-right">%</th></tr></thead><tbody>${rows.map(x => `<tr><td class="font-mono text-sky-300">${esc(x.tank)}</td><td>${esc((state.tanks.find(t => t.id === x.tank) || {}).name || '')}</td><td class="text-right font-mono">${dFmt(x.qty)}</td><td class="text-right font-mono">${(x.qty / mats[dashMat] * 100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>`;
+      const neg = dashStock.filter(x => Number(x.qty) < 0);
+      document.getElementById('dNote').textContent = neg.length ? `⚠ Saldo minus, tidak ikut dijumlah (cek stok awal/penerimaan): ${neg.map(x => `${x.tank} ${x.material} ${dFmt(x.qty)} L`).join(', ')}` : '';
+      const kpi = document.getElementById('kpiStok'); if (kpi) kpi.textContent = dFmt(Object.values(mats).reduce((a, v) => a + v, 0)) + ' L';
+    }
+    const monday = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
     async function dashLoad() {
-      if (!CLOUD || !sb || !cloudReady || !window.Chart) return;
+      const tab = document.getElementById('tab-dashboard');
+      if (!CLOUD || !sb || !cloudReady || !window.Chart || tab.classList.contains('hidden')) return;
       const mat = document.getElementById('dMat'), per = document.getElementById('dPer').value, mEl = document.getElementById('dMonth');
       const today = getTodayISO(); if (!mEl.value) mEl.value = today.slice(0, 7);
-      const key = [mat.value, per, mEl.value, today].join('|'); if (key === dashKey && dashRef === balCache) return; dashKey = key; dashRef = balCache;
+      const key = [mat.value, per, mEl.value, today].join('|'); if (key === dashKey && dashRef === balCache) { renderStock(); return; } dashKey = key; dashRef = balCache;
+      const seq = ++dashSeq;
       const back = n => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
-      const monday = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
-      const range = { week: [monday(today), today], month: [mEl.value + '-01', mEl.value + '-31'], weekly: [monday(back(77)), today], monthly: [today.slice(0, 4) + '-01-01', today] }[per];
-      const [a, b] = await Promise.all([sb.rpc('fms_dash_stock'), sb.rpc('fms_dash_flow', { p_from: range[0], p_to: range[1], p_mat: mat.value })]);
-      if (a.error || b.error) { dashKey = ''; return cloudError(a.error || b.error); }
-      const stock = a.data || [], mats = [...new Set(stock.map(x => x.material))].sort(), keep = mat.value;
+      const [from, to] = { week: [monday(today), today], month: [mEl.value + '-01', mEl.value + '-31'], weekly: [monday(back(77)), today], monthly: [today.slice(0, 4) + '-01-01', today] }[per];
+      const mats = [...new Set([...MATERIALS, ...state.transactions.map(txMat)].filter(Boolean))].sort(), keep = mat.value;
       mat.innerHTML = '<option value="">Semua material</option>' + mats.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join(''); mat.value = keep;
-      const pos = stock.filter(x => Number(x.qty) > 0), fmt = v => Math.round(v).toLocaleString('id-ID');
-      const sum = (rows, k) => rows.reduce((o, x) => { o[k(x)] = (o[k(x)] || 0) + Number(x.qty); return o; }, {});
-      const byMat = sum(pos, x => x.material);
-      dChart('dPie', 'pie', Object.keys(byMat), Object.values(byMat), ['#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa', '#94a3b8']);
-      document.getElementById('dTanks').innerHTML = pos.filter(x => !keep || x.material === keep).sort((x, y) => y.qty - x.qty).map(x => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800"><b class="font-mono text-sky-300">${esc(x.tank)}</b> <span class="text-slate-400">${esc(x.material)}</span><div class="font-mono text-emerald-400 text-sm">${fmt(x.qty)} L</div></div>`).join('') || '<div class="text-slate-500">Tidak ada stock</div>';
-      const neg = stock.filter(x => Number(x.qty) < 0 && (!keep || x.material === keep));
-      document.getElementById('dNote').textContent = neg.length ? `⚠ Saldo minus (cek stok awal/penerimaan): ${neg.map(x => `${x.tank} ${x.material} ${fmt(x.qty)} L`).join(', ')}` : '';
-      const flow = b.data || [];
-      const t = sum(flow, x => per === 'monthly' ? x.date.slice(0, 7) : per === 'weekly' ? monday(x.date) : x.date), keys = Object.keys(t).sort();
-      dChart('dTrend', 'bar', keys, keys.map(k => t[k]), '#38bdf8');
-      const dep = sum(flow, x => x.dept + '|' + x.divisi);
-      document.getElementById('dDept').innerHTML = Object.entries(dep).sort((x, y) => y[1] - x[1]).map(([k, v]) => { const [d, v2] = k.split('|'); return `<tr><td>${esc(d)}</td><td>${esc(v2)}</td><td class="text-right font-mono">${fmt(v)}</td></tr>`; }).join('') || '<tr><td colspan="3">Tidak ada pemakaian</td></tr>';
+      const top = document.getElementById('dTop'); top.innerHTML = '<tr><td colspan="4">Memuat…</td></tr>';
+      try {
+        const [a, b, tx] = await Promise.all([sb.rpc('fms_dash_stock'), sb.rpc('fms_dash_flow', { p_from: from, p_to: to, p_mat: keep }),
+          fetchRows('fms_transactions', null, q => q.gte('tx_date', from).lte('tx_date', to))]);
+        if (seq !== dashSeq) return;
+        if (a.error || b.error) throw a.error || b.error;
+        dashStock = a.data || []; renderStock();
+        const t = dSum(b.data || [], x => per === 'monthly' ? x.date.slice(0, 7) : per === 'weekly' ? monday(x.date) : x.date), keys = Object.keys(t).sort();
+        dChart('dTrend', 'bar', keys, keys.map(k => t[k]), '#38bdf8');
+        const units = {};
+        tx.map(r => r.data).filter(x => Number(x.litersOut) > 0 && isUnitUse(x.unit) && (!keep || txMat(x) === keep)).forEach(x => {
+          const u = String(x.unit).trim().toUpperCase(), o = units[u] = units[u] || { n: 0, l: 0 }; o.n++; o.l += Number(x.litersOut);
+        });
+        top.innerHTML = Object.entries(units).sort((x, y) => y[1].l - x[1].l).slice(0, 10).map(([u, o], i) => `<tr><td>${i + 1}</td><td class="font-mono text-sky-300">${esc(u)}</td><td class="text-right font-mono">${o.n}x</td><td class="text-right font-mono">${dFmt(o.l)}</td></tr>`).join('') || '<tr><td colspan="4">Tidak ada pemakaian</td></tr>';
+      } catch (e) { if (seq === dashSeq) { dashKey = ''; top.innerHTML = '<tr><td colspan="4">Gagal memuat</td></tr>'; cloudError(e); } }
+    }
+    async function deptLoad() {
+      if (!CLOUD || !sb || !cloudReady) return;
+      const g = id => document.getElementById(id).value, from = g('rptFrom'), to = g('rptTo');
+      if (!from || !to) return setTimeout(deptLoad, 0);
+      const mat = g('rptMat');
+      const { data, error } = await sb.rpc('fms_dash_flow', { p_from: from, p_to: to, p_mat: mat === 'ALL' ? '' : mat });
+      if (error) return cloudError(error);
+      const dep = dSum(data || [], x => x.dept + '|' + x.divisi);
+      document.getElementById('dDept').innerHTML = Object.entries(dep).sort((x, y) => y[1] - x[1]).map(([k, v]) => { const [d, v2] = k.split('|'); return `<tr><td>${esc(d)}</td><td>${esc(v2)}</td><td class="text-right font-mono">${dFmt(v)}</td></tr>`; }).join('') || '<tr><td colspan="3">Tidak ada pemakaian</td></tr>';
     }
     async function uploadDept(input) {
       const f = input.files[0]; input.value = '';
@@ -3155,7 +3176,7 @@ function renderAll() {
         });
         const rows = [...seen.values()]; if (!rows.length) return showToast('Kolom Departemen/Divisi masih kosong', 'warn');
         const { error } = await sb.from('fms_unit_dept').upsert(rows); if (error) throw error;
-        dashKey = ''; dashLoad(); showToast(rows.length + ' unit tersimpan', 'success');
+        deptLoad(); showToast(rows.length + ' unit tersimpan', 'success');
       } catch (e) { cloudError(e); }
     }
   </script>
