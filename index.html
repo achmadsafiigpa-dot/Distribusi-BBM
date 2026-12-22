@@ -311,6 +311,7 @@
                 <summary class="px-3 py-2.5 cursor-pointer text-xs font-bold text-white flex items-center justify-between"><span>Transaksi OUT: pengisian unit</span><span id="fmOutBadge" class="text-[11px] font-normal text-slate-400"></span></summary>
                 <div class="p-3 pt-0 space-y-2">
                   <div class="flex flex-wrap items-center gap-2 text-[11px]"><span class="text-slate-400">Tanggal request</span><input type="date" id="fmDate" onchange="renderFuelman()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><span id="fmOutHint" class="text-slate-500"></span></div>
+                  <input type="search" id="fmSearch" oninput="renderFuelman()" placeholder="🔍 Cari unit / operator / blok" autocomplete="off" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
                   <div id="fmOutList" class="space-y-1.5"></div>
                 </div>
               </details>
@@ -2042,10 +2043,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const open = items.filter(i => remainOf(i.l) > 0).length;
       document.getElementById('fmOutBadge').textContent = `${open} perlu diisi`;
       document.getElementById('fmOutHint').textContent = tank.category === 'mobile_ft' ? 'Hanya unit yang sudah masuk rute FT ini' : tank.category === 'primer' ? 'Hanya unit Station yang sudah approval dan Yonyou' : 'Tangki sekunder tidak melayani request unit';
-      document.getElementById('fmOutList').innerHTML = items.filter(i => remainOf(i.l) > 0).map(({ r, l, idx }, n) => {
+      document.getElementById('fmOutList').innerHTML = items.filter(i => { if (!(remainOf(i.l) > 0)) return false; const norm = v => String(v || '').toLowerCase().replace(/[\s-]/g, ''), q = norm(document.getElementById('fmSearch').value), u = state.units.find(x => x.code === i.l.unitCode); return !q || [i.l.unitCode, u && u.name, i.l.operator, i.l.blockLc, i.l.paddock].some(v => norm(v).includes(q)); }).map(({ r, l, idx }, n) => {
         const rem = remainOf(l), u = state.units.find(x => x.code === l.unitCode);
         return `<div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-[11px] ${rem === 0 ? 'opacity-60' : ''}"><div class="min-w-0"><b class="font-mono text-white">${n + 1}. ${esc(l.unitCode)}</b> <span class="text-slate-400">${esc(u ? u.name : '')}</span><div class="text-slate-400">${esc(r.time)} · ${esc(l.location)} · LC ${esc(l.blockLc || '-')} / ${esc(l.paddock || '-')} · Op ${esc(l.operator || '-')} · Yonyou ${esc(l.yonyouDoc || r.yonyouDoc || '-')}</div></div>${rem > 0 ? `<button data-rid="${esc(r.id)}" data-idx="${idx}" onclick="openExecModal(this.dataset.rid,+this.dataset.idx)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold whitespace-nowrap">Isi ${rem} L</button>` : '<span class="text-emerald-400 font-semibold">Selesai</span>'}</div>`;
-      }).join('') || `<div class="text-slate-500 text-[11px]">${tank.category === 'mobile_ft' ? 'Belum ada rute untuk FT ini pada tanggal tersebut. Hubungi Warehouse.' : 'Tidak ada unit yang perlu diisi.'}</div>`;
+      }).join('') || `<div class="text-slate-500 text-[11px]">${open && document.getElementById('fmSearch').value ? 'Unit tidak ditemukan.' : tank.category === 'mobile_ft' ? 'Belum ada rute untuk FT ini pada tanggal tersebut. Hubungi Warehouse.' : 'Tidak ada unit yang perlu diisi.'}</div>`;
       { const tm = document.getElementById('topupMat'), keep = tm.value; tm.innerHTML = tankMats(tank).map(m => `<option value="${esc(m)}">${esc(m)} (${matStock(tank, m).toLocaleString('id-ID')} L)</option>`).join(''); if (tankMats(tank).includes(keep)) tm.value = keep; }
       const ins = state.transactions.filter(t => t.type === 'TOPUP' && t.tankId === tank.id && t.sessionId === ses.id);
       document.getElementById('fmInBadge').textContent = ins.length ? `${ins.length} topup shift ini` : '';
