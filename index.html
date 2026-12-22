@@ -883,10 +883,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       return !!acc && (acc.role === 'ADMIN' || roles.includes(acc.role));
     }
     function isAdminAcc() { const a = getActiveAccount(); return !!a && a.role === 'ADMIN'; }
+    function isViewer() { const a = getActiveAccount(); return !!a && a.role === 'MANAJEMEN'; }
     function moduleAllowed(key) {
       const acc = getActiveAccount();
       if (!acc) return false;
-      if (acc.role === 'ADMIN') return true;
+      if (acc.role === 'ADMIN' || acc.role === 'MANAJEMEN') return true; // Manajemen: lihat semua menu
       if (key === 'master') return false;
       return (state.roleModules[acc.role] || DEFAULT_ROLE_MODULES[acc.role] || []).includes(key);
     }
@@ -901,7 +902,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     function applyModuleAccess() {
       document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('hidden', !moduleAllowed(b.dataset.tab)));
-      const adm = isAdminAcc();
+      const adm = isAdminAcc() || isViewer();
       if (!adm) { toggleMasterMenu(false); document.querySelectorAll('.master-card').forEach(c => c.classList.add('hidden')); }
       document.getElementById('masterSubmenu').parentElement.classList.toggle('hidden', !adm);
       const cur = document.querySelector('.tab-panel:not(.hidden)');
@@ -3056,6 +3057,7 @@ function renderAll() {
       state.activeAccountId = acc.id; hideLogin();
     }
     function queueSync() {
+      if (isViewer()) { showToast('Akun ini hanya untuk melihat, perubahan tidak disimpan', 'warn'); setTimeout(applyCloud, 0); return; }
       dirty++;
       syncChain = syncChain.then(doSync).catch(cloudError).finally(() => { dirty--; if (dirty === 0) applyCloud(); });
     }
