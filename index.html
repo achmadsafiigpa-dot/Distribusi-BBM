@@ -344,9 +344,11 @@
               <div><div class="text-sm font-bold text-white">Good Issue (GI)</div><div class="text-[11px] text-slate-400">Setiap transaksi pengisian wajib diberi nomor GI oleh Admin WH.</div></div>
               <div class="flex flex-wrap gap-1.5 text-[11px]">
                 <input type="search" id="giSearch" oninput="renderGi()" placeholder="Cari unit / tangki / GI" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
-                <select id="giFilter" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="WAIT">Menunggu GI</option><option value="DONE">Sudah GI</option><option value="ALL">Semua</option></select>
+                <input type="month" id="giMonth" onchange="renderGi()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
+                <select id="giFilter" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="WAIT">Belum GI</option><option value="DONE">Sudah GI</option><option value="ALL">Semua</option></select>
               </div>
             </div>
+            <div id="giInfo" class="text-[11px] text-slate-400"></div>
             <div class="overflow-x-auto">
               <table class="w-full tbl text-left"><thead><tr><th>Waktu</th><th>Request</th><th>No. MT Yonyou</th><th>Unit</th><th>Tangki</th><th class="text-right">Liter</th><th>Petugas</th><th>No. GI</th><th>Status</th></tr></thead><tbody id="giBody"></tbody></table>
             </div>
@@ -483,6 +485,7 @@
               <input type="date" id="rptTo" onchange="renderReport()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
               <select id="rptTank" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="rptMat" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
+              <select id="rptGi" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="ALL">Semua status GI</option><option value="WAIT">Belum GI</option><option value="DONE">Sudah GI</option></select>
               <select id="rptType" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="rptMetric" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <input type="search" id="rptQ" oninput="renderReport()" placeholder="Cari unit / ref / Yonyou / GI" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 w-48" />
@@ -1870,29 +1873,35 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const isIssueTx = t => t.type === 'ISSUE' && Number(t.litersOut) > 0;
     const txReqId = t => t.reqId || String(t.tx_ref || '').split('-' + (t.unit || '')).shift();
     const giYonyou = t => { const r = state.requests.find(x => x.id === txReqId(t)); const l = r && (r.lines || []).find(x => x.unitCode === t.unit); return (l && l.yonyouDoc) || t.yonyouDoc || (r && r.yonyouDoc) || ''; };
+    // Semua pengeluaran wajib GI, termasuk histori dari Excel. Catatan "TIDAK BISA ..." dianggap belum GI.
+    const isGiTx = t => Number(t.litersOut) > 0 && t.type !== 'TOPUP' && !isOpenTx(t);
+    const hasGi = t => { const g = String(t.giNo || '').trim(); return !!g && g !== '-' && !/^TIDAK/i.test(g); };
     function renderGi() {
       const body = document.getElementById('giBody'); if (!body) return;
-      const all = state.transactions.filter(isIssueTx);
-      const wait = all.filter(t => !t.giNo).length;
+      const mEl = document.getElementById('giMonth'); if (!mEl.value) mEl.value = getTodayISO().slice(0, 7);
+      const tabOpen = !document.getElementById('tab-gi').classList.contains('hidden');
+      if (tabOpen) ensureTxRange(mEl.value, mEl.value);
+      const all = state.transactions.filter(t => isGiTx(t) && String(t.date || '').startsWith(mEl.value)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.ts || 0) - (a.ts || 0));
+      const wait = all.filter(t => !hasGi(t)).length;
       const badge = document.getElementById('giBadge'); badge.textContent = wait; badge.classList.toggle('hidden', !wait);
       if (body.contains(document.activeElement)) return;
       const f = document.getElementById('giFilter').value, q = (document.getElementById('giSearch').value || '').toLowerCase();
       const can = hasRole('ADMIN_WH');
-      const rows = all.filter(t => (f === 'ALL' || (f === 'WAIT' && !t.giNo) || (f === 'DONE' && t.giNo))
-        && (!q || [t.tx_ref, txReqId(t), giYonyou(t), t.unit, t.tankId, t.fuelman, t.giNo].join(' ').toLowerCase().includes(q))).slice(0, 200);
-      body.innerHTML = rows.map(t => {
-        const st = t.giNo ? ['SUDAH GI', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'] : ['MENUNGGU GI', 'bg-amber-500/15 text-amber-300 border-amber-500/30'];
+      const rows = all.filter(t => (f === 'ALL' || (f === 'WAIT' && !hasGi(t)) || (f === 'DONE' && hasGi(t)))
+        && (!q || [t.tx_ref, txReqId(t), giYonyou(t), t.unit, t.tankId, t.fuelman, t.giNo].join(' ').toLowerCase().includes(q)));
+      document.getElementById('giInfo').textContent = `${rows.length.toLocaleString('id-ID')} transaksi sesuai filter, ${wait.toLocaleString('id-ID')} belum GI bulan ini${rows.length > 300 ? ' (ditampilkan 300 terbaru, pakai pencarian untuk sisanya)' : ''}.`;
+      body.innerHTML = rows.slice(0, 300).map(t => {
+        const st = hasGi(t) ? ['SUDAH GI', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'] : ['BELUM GI', 'bg-amber-500/15 text-amber-300 border-amber-500/30'];
         const when = t.ts ? new Date(t.ts).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : t.date;
         return `<tr><td class="py-2 px-2 whitespace-nowrap">${esc(when)}</td><td class="py-2 px-2 font-mono text-[10px]">${esc(txReqId(t))}</td><td class="py-2 px-2 font-mono text-emerald-300 whitespace-nowrap">${esc(giYonyou(t) || '-')}</td><td class="py-2 px-2 font-mono font-semibold text-white">${esc(t.unit)}</td><td class="py-2 px-2 font-mono text-sky-300">${esc(t.tankId)}<div class="text-[10px] text-slate-400 font-sans">${esc(txMat(t))}</div></td><td class="py-2 px-2 text-right font-mono text-amber-300">${esc(t.litersOut)} L</td><td class="py-2 px-2">${esc(t.fuelman || '-')}</td><td class="py-2 px-2"><div class="flex gap-1"><input type="text" data-gi="${esc(t.tx_ref)}" value="${esc(t.giNo || '')}" placeholder="No. GI" ${can ? '' : 'disabled'} class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono disabled:opacity-50" /><button data-id="${esc(t.tx_ref)}" onclick="saveGi(this.dataset.id)" ${can ? '' : 'disabled'} class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] disabled:opacity-40">${t.giNo ? 'Ubah' : 'Simpan'}</button></div></td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${st[1]}">${st[0]}</span></td></tr>`;
       }).join('') || '<tr><td colspan="9" class="py-5 text-center text-slate-500">Tidak ada transaksi pada filter ini</td></tr>';
     }
     function saveGi(ref) {
       if (!requireRole(['ADMIN_WH'], 'Input Good Issue')) return;
-      const t = state.transactions.find(x => x.tx_ref === ref && isIssueTx(x)); if (!t) return;
+      const t = state.transactions.find(x => x.tx_ref === ref && isGiTx(x)); if (!t) return;
       const inp = [...document.querySelectorAll('#giBody [data-gi]')].find(el => el.dataset.gi === ref);
       const no = (inp ? inp.value : '').trim().toUpperCase();
       if (!no) return showToast('Nomor GI wajib diisi', 'warn');
-      if (state.transactions.some(x => x.tx_ref !== ref && (x.giNo || '').toUpperCase() === no)) return showToast('Nomor GI sudah dipakai transaksi lain', 'error');
       t.giNo = no; t.giBy = getActiveAccount().name; t.giAt = new Date().toISOString();
       saveState(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); renderAll(); showToast(`GI ${no} tersimpan untuk ${t.unit} (${t.litersOut} L)`, 'success');
     }
@@ -2581,7 +2590,8 @@ function renderMaster() {
         const bt = byTank[t.tankId] = byTank[t.tankId] || { in: Array(12).fill(0), out: Array(12).fill(0) }; bt.in[i] += a; bt.out[i] += b;
         const mt = txMat(t), bm = byMat[mt] = byMat[mt] || { tx: 0, in: 0, out: 0 }; bm.tx++; bm.in += a; bm.out += b;
       });
-      const detail = base.filter(t => (f.type === 'ALL' || (f.type === 'IN' ? Number(t.litersIn) > 0 : Number(t.litersOut) > 0)) && (!f.q || [t.unit, t.tx_ref, t.yonyouDoc, t.giNo, t.fuelman, t.tankId, t.blockLc, t.zone].join(' ').toLowerCase().includes(f.q)))
+      const gi = document.getElementById('rptGi').value;
+      const detail = base.filter(t => (gi === 'ALL' || (isGiTx(t) && (gi === 'DONE') === hasGi(t))) && (f.type === 'ALL' || (f.type === 'IN' ? Number(t.litersIn) > 0 : Number(t.litersOut) > 0)) && (!f.q || [t.unit, t.tx_ref, t.yonyouDoc, t.giNo, t.fuelman, t.tankId, t.blockLc, t.zone].join(' ').toLowerCase().includes(f.q)))
         .sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.ts || 0) - (b.ts || 0));
       const sr = srMonthly(f), months = monthly.filter(m => m.i >= m1 && m.i <= m2);
       const rekon = months.map(m => {
@@ -3170,7 +3180,7 @@ function renderAll() {
       if (!f) return; if (!isAdminAcc()) return showToast('Khusus ADMIN', 'error');
       try {
         const wb = XLSX.read(await f.arrayBuffer()), seen = new Map();
-        XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }).forEach(r => {
+        XLSX.utils.sheet_to_json(wb.Sheets.Unit_Departemen || wb.Sheets[wb.SheetNames[0]], { defval: '' }).forEach(r => {
           const unit = String(r['Kode Unit']).trim().toUpperCase(), departemen = String(r['Departemen']).trim(), divisi = String(r['Divisi']).trim();
           if (unit && (departemen || divisi)) seen.set(unit, { unit, departemen, divisi });
         });
