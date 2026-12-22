@@ -355,6 +355,9 @@
 
         <!-- SECTION 6: MASTER DATABASE -->
         <section id="tab-master" class="tab-panel hidden space-y-3">
+          <details class="panel rounded-xl p-3 text-[11px]" ontoggle="if (this.open) loadLog()"><summary class="cursor-pointer text-xs font-bold text-white">Log Aktivitas</summary>
+            <div class="flex flex-wrap gap-1.5 py-2"><select id="logUser" onchange="loadLog()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select><input type="search" id="logQ" oninput="renderLog()" placeholder="Cari no. request / ref / unit" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><button onclick="loadLog()" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white">Muat ulang</button></div>
+            <div class="overflow-x-auto max-h-96"><table class="w-full tbl text-left"><thead><tr><th>Waktu</th><th>Akun</th><th>Aktivitas</th><th>Data</th><th>Perubahan</th></tr></thead><tbody id="logBody"></tbody></table></div></details>
           <div id="masterGrid" class="grid grid-cols-1 gap-3">
             <div id="masterCard-accounts" class="master-card panel rounded-xl p-3 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1375,6 +1378,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] ${badge[r.status] || ''}">${esc(r.status)}</span></td>
             <td class="py-2 px-2 text-right whitespace-nowrap space-x-1">
               ${!isLocked && canRequest ? `<button onclick="openNewRequestModal('${esc(r.id)}')" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px]">Edit</button>` : (isLocked ? `<span class="px-2 py-1 rounded bg-slate-800/80 text-slate-500 text-[10px]">🔒 Terkunci</span>` : '')}
+              ${isAdminAcc() && r.status !== 'DRAFT' ? `<button onclick="deleteRequest('${esc(r.id)}')" class="px-2 py-1 rounded bg-rose-800 text-white text-[10px]">Hapus</button>` : ''}
               ${r.status === 'PENDING_APPROVAL' && canRequest ? `<button onclick="followUpApproval('${esc(r.id)}')" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px]">Follow up approve</button>` : ''}
               ${['APPROVED', 'YONYOU_LINKED'].includes(r.status) && canYonyou ? `<button onclick="openYonyouModal('${esc(r.id)}')" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px]">Input Yonyou</button>` : ''}
               ${r.status === 'YONYOU_LINKED' && canYonyou ? `<button onclick="printBps('${esc(r.id)}')" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px]">🖨 BPS</button>` : ''}
@@ -2645,7 +2649,7 @@ function renderMaster() {
       document.getElementById('rptStockMatrix').innerHTML = `<thead><tr>${th('Tangki')}${cols.map(i => th(MONTHS[i], 1)).join('')}</tr></thead><tbody>${Object.entries(c.srTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => `<tr>${td(esc(tk), 'font-mono text-sky-300')}${cols.map(i => td(v[i] == null ? '-' : fmtL(v[i]), 'text-right font-mono')).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="text-center text-slate-500 py-3">Belum ada data Stock Report</td></tr>`}</tbody>`;
       const LIM = 300, rows = c.detail.slice(-LIM).reverse();
       document.getElementById('rptDetailInfo').textContent = `${c.detail.length.toLocaleString('id-ID')} transaksi sesuai filter${c.detail.length > LIM ? `, ditampilkan ${LIM} terbaru. Download Excel untuk semuanya.` : '.'}`;
-      document.getElementById('rptDetail').innerHTML = rows.map(t => `<tr>${td(esc(t.date))}${td(esc(timeOf(t) || '-'))}${td(esc(t.tx_ref), 'font-mono text-[10px]')}${td(esc(t.tankId), 'font-mono text-sky-300')}${td(esc(txMat(t)))}${td(esc(t.unit || '-'), 'font-mono')}${td(esc(t.hmKm || '-'), 'text-right font-mono')}${td(Number(t.litersIn) > 0 ? fmtL(t.litersIn) : '-', 'text-right font-mono text-emerald-400')}${td(Number(t.litersOut) > 0 ? fmtL(t.litersOut) : '-', 'text-right font-mono text-amber-300')}${td(esc(t.yonyouDoc || '-'))}${td(esc(t.giNo || '-'))}${td(esc(t.fuelman || '-'))}</tr>`).join('') || '<tr><td colspan="12" class="text-center text-slate-500 py-4">Tidak ada transaksi pada filter ini</td></tr>';
+      document.getElementById('rptDetail').innerHTML = rows.map(t => `<tr>${td(esc(t.date))}${td(esc(timeOf(t) || '-'))}${td(esc(t.tx_ref), 'font-mono text-[10px]')}${td(esc(t.tankId), 'font-mono text-sky-300')}${td(esc(txMat(t)))}${td(esc(t.unit || '-'), 'font-mono')}${td(esc(t.hmKm || '-'), 'text-right font-mono')}${td(Number(t.litersIn) > 0 ? fmtL(t.litersIn) : '-', 'text-right font-mono text-emerald-400')}${td(Number(t.litersOut) > 0 ? fmtL(t.litersOut) : '-', 'text-right font-mono text-amber-300')}${td(esc(t.yonyouDoc || '-'))}${td(esc(t.giNo || '-'))}${td(esc(t.fuelman || '-'))}${isAdminAcc() ? `<td><button onclick="deleteTx('${esc(t.tx_ref)}')" class="px-2 py-0.5 rounded bg-rose-800 text-white text-[10px]">Hapus</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="12" class="text-center text-slate-500 py-4">Tidak ada transaksi pada filter ini</td></tr>';
       const cv = document.getElementById('chartRpt');
       if (cv && window.Chart) {
         if (chartRptInstance) chartRptInstance.destroy();
@@ -2878,7 +2882,7 @@ function renderAll() {
       Object.entries(CLOUD_LISTS).forEach(([list, cfg]) => {
         cloudDocs[list] = new Map(); applied[list] = new Map();
         rtChannel.on('postgres_changes', { event: '*', schema: 'public', table: cfg.col }, p => {
-          if (p.eventType === 'DELETE') cloudDocs[list].delete(p.old.id);
+          if (p.eventType === 'DELETE') { cloudDocs[list].delete(p.old.id); if (list === 'transactions') histTx.delete(p.old.id); }
           else if (p.new && p.new.data) cloudDocs[list].set(p.new.id, { obj: p.new.data, json: stable(p.new.data) });
           if (list === 'transactions') balCache = {};
           if (cloudReady) scheduleApply();
@@ -3028,6 +3032,75 @@ function renderAll() {
     ['tsDate', 'topupDate'].forEach(id => { const el = document.getElementById(id); if (el) el.value = today; });
     if (!CLOUD) { const b = document.createElement('div'); b.className = 'fixed bottom-2 left-2 z-40 px-2.5 py-1 rounded-lg bg-amber-950 border border-amber-600 text-amber-200 text-[10px] font-semibold'; b.textContent = '⚠ MODE LOKAL: data hanya di browser ini. Isi supabase-config.js agar data online.'; document.body.appendChild(b); }
     if (CLOUD) startCloud(); else renderAll();
+  </script>
+<script>
+    async function deleteTx(ref) {
+      if (!isAdminAcc() || !CLOUD) return;
+      const t = state.transactions.find(x => x.tx_ref === ref); if (!t) return;
+      if (!confirm(`Hapus transaksi ${ref} (${t.tankId}, ${t.unit}, masuk ${t.litersIn || 0} L, keluar ${t.litersOut || 0} L)?`)) return;
+      const id = safeDocId(ref);
+      const { data, error } = await sb.from('fms_transactions').delete().eq('id', id).select('id');
+      if (error || !data.length) return showToast('Gagal menghapus: ' + (error ? error.message : 'tidak diizinkan'), 'error');
+      cloudDocs.transactions.delete(id); applied.transactions.delete(id); histTx.delete(id); balCache = {};
+      state.transactions = state.transactions.filter(x => x.tx_ref !== ref);
+      if (t.type !== 'IMPORT') {
+        const tank = state.tanks.find(x => x.id === t.tankId);
+        if (tank) adjustMat(tank, t.material, (Number(t.litersOut) || 0) - (Number(t.litersIn) || 0));
+        const r = state.requests.find(x => x.id === t.reqId), l = r && t.type === 'ISSUE' && r.lines.find(x => x.unitCode === t.unit && Number(x.filledLiters) > 0);
+        if (l) l.filledLiters = Math.max(0, Number(l.filledLiters) - Number(t.litersOut));
+        saveState();
+      }
+      renderAll(); showToast('Transaksi dihapus', 'success');
+    }
+    async function deleteRequest(id) {
+      if (!isAdminAcc()) return;
+      if (CLOUD) {
+        const { data, error } = await sb.from('fms_transactions').select('id').eq('data->>reqId', id).limit(1);
+        if (error) return cloudError(error);
+        if (data.length) return showToast('Hapus dulu transaksi pengisian request ini di Report', 'warn');
+      }
+      if (!confirm(`Hapus request ${id}?`)) return;
+      state.requests = state.requests.filter(r => r.id !== id);
+      saveState(); renderAll(); showToast('Request dihapus', 'success');
+    }
+    let logRows = [];
+    const LOG_NAME = { fms_requests: 'request', fms_transactions: 'transaksi', fms_accounts: 'akun', fms_units: 'unit', fms_tanks: 'tangki', fms_timesheets: 'timesheet', fms_schedules: 'rute FT', fms_sessions: 'sesi fuelman', fms_stockreports: 'stock report' };
+    function logAction(x) {
+      const o = x.old_data || {}, n = x.new_data || {};
+      if (x.action === 'DELETE') return 'Hapus ' + LOG_NAME[x.tbl];
+      if (x.tbl === 'fms_requests') {
+        if (o.status !== n.status) return ({ DRAFT: 'Simpan draft', PENDING_APPROVAL: 'Kirim request', APPROVED: 'Approve request', REJECTED: 'Tolak request', YONYOU_LINKED: 'Input Yonyou (KTU)' })[n.status] || 'Ubah status';
+        if (JSON.stringify(o.lines || []).includes('filledLiters') && (n.lines || []).some((l, i) => l.filledLiters !== ((o.lines || [])[i] || {}).filledLiters)) return 'Update liter terisi';
+      }
+      if (x.tbl === 'fms_transactions') {
+        if (x.action === 'INSERT') return n.type === 'ISSUE' ? 'Pengisian fuelman' : n.type === 'TOPUP' ? 'Topup / penerimaan' : 'Tambah transaksi';
+        if (o.giNo !== n.giNo) return 'Input GI';
+      }
+      return (x.action === 'INSERT' ? 'Tambah ' : 'Edit ') + LOG_NAME[x.tbl];
+    }
+    function logDiff(x) {
+      const o = x.old_data, n = x.new_data, short = v => String(typeof v === 'object' ? JSON.stringify(v) : v ?? '-').slice(0, 120);
+      if (!o || !n) { const d = o || n; return ['date', 'tankId', 'unit', 'litersIn', 'litersOut', 'status', 'name', 'role'].filter(k => d[k]).map(k => `${k}: ${short(d[k])}`).join(', '); }
+      return [...new Set([...Object.keys(o), ...Object.keys(n)])].filter(k => JSON.stringify(o[k]) !== JSON.stringify(n[k])).map(k => `${k}: ${short(o[k])} → ${short(n[k])}`).join('; ');
+    }
+    async function loadLog() {
+      if (!CLOUD || !isAdminAcc()) return;
+      const sel = document.getElementById('logUser'), who = sel.value;
+      sel.innerHTML = '<option value="">Semua akun</option>' + state.accounts.filter(a => a.email).map(a => `<option value="${esc(a.email.toLowerCase())}">${esc(a.name)}</option>`).join('');
+      sel.value = who;
+      let q = sb.from('fms_activity_log').select('*').order('id', { ascending: false }).limit(500);
+      if (who) q = q.eq('email', who);
+      const { data, error } = await q;
+      if (error) return cloudError(error);
+      logRows = data; renderLog();
+    }
+    function renderLog() {
+      const q = document.getElementById('logQ').value.toLowerCase();
+      document.getElementById('logBody').innerHTML = logRows.filter(x => !q || JSON.stringify(x).toLowerCase().includes(q)).map(x => {
+        const a = state.accounts.find(v => (v.email || '').toLowerCase() === x.email);
+        return `<tr><td class="whitespace-nowrap">${esc(new Date(x.at).toLocaleString('id-ID'))}</td><td>${esc(a ? a.name : x.email || 'SQL Editor')}</td><td>${esc(logAction(x))}</td><td class="font-mono">${esc(x.doc_id)}</td><td class="text-slate-400">${esc(logDiff(x))}</td></tr>`;
+      }).join('') || '<tr><td colspan="5">Belum ada log</td></tr>';
+    }
   </script>
 </body>
 </html>
