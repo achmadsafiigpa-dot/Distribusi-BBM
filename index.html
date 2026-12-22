@@ -374,6 +374,7 @@
                 <input type="text" id="accDivision" placeholder="Divisi" required class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <input type="text" id="accManager" placeholder="Manager Divisi" required class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <input type="text" id="accJobdesc" placeholder="Jobdesc (cth. Koordinator lapangan F1)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
+                <input type="tel" id="accPhone" placeholder="No. WhatsApp (08xx)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <div class="col-span-2 flex gap-1.5">
                   <button type="submit" id="accSubmitBtn" class="flex-1 py-1.5 rounded-lg bg-sky-600 font-semibold text-white">+ Akun</button>
                   <button type="button" id="accCancelBtn" onclick="resetAccountForm()" class="px-3 rounded-lg bg-slate-800 border border-slate-700">Batal</button>
@@ -1376,6 +1377,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] ${badge[r.status] || ''}">${esc(r.status)}</span></td>
             <td class="py-2 px-2 text-right whitespace-nowrap space-x-1">
               ${!isLocked && canRequest ? `<button onclick="openNewRequestModal('${esc(r.id)}')" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px]">Edit</button>` : (isLocked ? `<span class="px-2 py-1 rounded bg-slate-800/80 text-slate-500 text-[10px]">🔒 Terkunci</span>` : '')}
+              ${r.status === 'PENDING_APPROVAL' && canRequest ? `<button onclick="followUpApproval('${esc(r.id)}')" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px]">Follow up approve</button>` : ''}
               ${['APPROVED', 'YONYOU_LINKED'].includes(r.status) && canYonyou ? `<button onclick="openYonyouModal('${esc(r.id)}')" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px]">Input Yonyou</button>` : ''}
               ${r.status === 'YONYOU_LINKED' && canYonyou ? `<button onclick="printBps('${esc(r.id)}')" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px]">🖨 BPS</button>` : ''}
               ${r.status === 'DRAFT' && canRequest ? `
@@ -1393,7 +1395,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const canApprove = hasRole('MANAGER');
       const onlyMine = document.getElementById('filterByActiveManager')?.checked;
       const tbody = document.getElementById('approvalTableBody');
-      const rows = state.requests.filter(r => r.status !== 'DRAFT' && (!onlyMine || r.manager === acc.name || r.manager === acc.manager));
+      const rows = state.requests.filter(r => r.status !== 'DRAFT' && myApproval(r, acc) && (!onlyMine || r.manager === acc.name || r.manager === acc.manager));
       tbody.innerHTML = rows.map(r => {
         const isLocked = ['APPROVED', 'REJECTED', 'YONYOU_LINKED'].includes(r.status);
         const reqL = r.lines.reduce((s, l) => s + (l.liters || 0), 0);
@@ -1425,6 +1427,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function decideApproval(id, status) {
       if (!requireRole(['MANAGER'], 'Keputusan Approval')) return;
       const r = state.requests.find(x => x.id === id);
+      if (r && !myApproval(r, getActiveAccount())) return showToast('Request ini milik manager divisi lain', 'error');
       if (!r || ['APPROVED', 'REJECTED', 'YONYOU_LINKED'].includes(r.status)) {
         return showToast('Keputusan sudah final dan tidak dapat diubah', 'warn');
       }
@@ -1510,6 +1513,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function saveUnitApprovals() {
       if (!requireRole(['MANAGER'], 'Simpan Keputusan Approval')) return;
       const r = state.requests.find(x => x.id === document.getElementById('apprReqId').value);
+      if (r && !myApproval(r, getActiveAccount())) return showToast('Request ini milik manager divisi lain', 'error');
       if (!r) return;
       if (['APPROVED', 'REJECTED', 'YONYOU_LINKED'].includes(r.status)) {
         closeApprovalModal();
@@ -1889,7 +1893,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     // ===== FUELMAN: login -> scan barcode tangki -> pre-ops -> pengisian =====
     let fmVia = 'BARCODE', fmPending = null, fmKey = '', fmDateSet = '', scanStream = null, scanTimer = null;
-    const isFuelman = () => OPERATOR_ROLES.includes((getActiveAccount() || {}).role);
+    const isFuelman = () => hasRole(...OPERATOR_ROLES);
+    const onTank = (t, a) => a.role === 'ADMIN' || (t.fuelmanIds || []).includes(a.id);
+    const sameTxt = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    const myApproval = (r, a) => a.role !== 'MANAGER' || sameTxt(r.division, a.division) || sameTxt(r.manager, a.name);
+    function followUpApproval(id) {
+      const r = state.requests.find(x => x.id === id); if (!r) return;
+      const mgr = state.accounts.filter(a => a.role === 'MANAGER');
+      const m = mgr.find(a => sameTxt(a.name, r.manager)) || mgr.find(a => sameTxt(a.division, r.division));
+      let p = String((m && m.phone) || '').replace(/\D/g, '').replace(/^0/, '62');
+      if (!p) showToast('No. WhatsApp manager belum diisi, pilih kontak manual di WhatsApp', 'warn');
+      const total = r.lines.reduce((s, l) => s + (Number(l.liters) || 0), 0);
+      const text = `Yth. ${m ? m.name : r.manager},\nMohon approval request BBM berikut:\nNo: ${r.id}\nTanggal: ${r.date} ${r.time}\nPemohon: ${r.requestorName} (${r.division})\nUnit: ${r.lines.map(l => `${l.unitCode} ${l.liters} L`).join(', ')}\nTotal: ${total} L\n\nLink: ${location.origin + location.pathname}`;
+      window.open('https://wa.me/' + p + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    }
     let fmActiveSes = '', fmScanMode = false;
     function mySessions() { const a = getActiveAccount(); return a ? state.sessions.filter(x => x.status === 'OPEN' && x.fuelmanId === a.id) : []; }
     function currentSession() { const l = mySessions(); return l.find(x => x.id === fmActiveSes) || l[0] || null; }
@@ -1931,7 +1948,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const fail = (t, type) => { msg.textContent = t; msg.classList.remove('hidden'); showToast(t, type); };
       if (!tank) return fail(`"${code}" tidak dikenal. Barcode atau kode cadangan harus berasal dari label tangki yang dicetak dari database ini (kode dibuat per database, cetak ulang jika data berbeda).`, 'error');
       const me = getActiveAccount();
-      if (!(tank.fuelmanIds || []).includes(me.id)) return fail(`Kode dikenali sebagai ${tank.id}, tetapi akun ${me.name} belum ditugaskan di tangki ini. Minta admin menambahkan Anda di Master DB › Tangki & FT › Edit › kolom petugas.`, 'error');
+      if (!onTank(tank, me)) return fail(`Kode dikenali sebagai ${tank.id}, tetapi akun ${me.name} belum ditugaskan di tangki ini. Minta admin menambahkan Anda di Master DB › Tangki & FT › Edit › kolom petugas.`, 'error');
       const mine = mySessions().find(x => x.tankId === tank.id);
       if (mine) { stopCameraScan(); inp.value = ''; msg.classList.add('hidden'); fmSwitchTo(mine.id); return; }
       const other = state.sessions.find(x => x.status === 'OPEN' && x.tankId === tank.id);
@@ -1944,10 +1961,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
     function renderFuelman() {
       const acc = getActiveAccount(); if (!acc) return;
-      const fman = OPERATOR_ROLES.includes(acc.role);
+      const fman = isFuelman();
       document.getElementById('fmWizard').classList.toggle('hidden', !fman);
-      document.getElementById('fmMonitor').classList.toggle('hidden', fman);
-      if (!fman) { stopCameraScan(); return renderMonitor(); }
+      document.getElementById('fmMonitor').classList.toggle('hidden', OPERATOR_ROLES.includes(acc.role));
+      if (!OPERATOR_ROLES.includes(acc.role)) renderMonitor();
+      if (!fman) { stopCameraScan(); return; }
       const ses = currentSession();
       if (fmPending && !state.tanks.some(t => t.id === fmPending)) fmPending = null;
       const step = fmPending ? 2 : ((ses && !fmScanMode) ? 3 : 1);
@@ -1958,7 +1976,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('fmPreopsForm').classList.toggle('hidden', step !== 2);
       document.getElementById('fmOps').classList.toggle('hidden', step !== 3);
       if (step === 1) {
-        const mine = state.tanks.filter(t => (t.fuelmanIds || []).includes(acc.id));
+        const mine = state.tanks.filter(t => onTank(t, acc));
         document.getElementById('fmAssigned').textContent = mine.length ? 'Tangki penugasan Anda: ' + mine.map(t => t.id).join(', ') : 'Anda belum ditugaskan ke tangki mana pun. Minta admin mengisinya di Master DB › Tangki & FT.';
       }
       {
@@ -1986,7 +2004,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!isFuelman() || !fmPending) return;
       const tank = state.tanks.find(t => t.id === fmPending); if (!tank) return;
       const me = getActiveAccount();
-      if (!(tank.fuelmanIds || []).includes(me.id)) return showToast('Anda tidak ditugaskan di tangki ini', 'error');
+      if (!onTank(tank, me)) return showToast('Anda tidak ditugaskan di tangki ini', 'error');
       if (state.sessions.some(x => x.status === 'OPEN' && x.tankId === tank.id)) return showToast('Tangki ini sedang dipegang fuelman lain', 'warn');
       const sound = numIn(document.getElementById('fmSound')), inlet = numIn(document.getElementById('fmInlet'));
       const seal = document.getElementById('fmSeal').value.trim().toUpperCase(), intact = document.getElementById('fmSealIntact').checked;
@@ -2025,9 +2043,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (tank.category === 'mobile_ft') { const order = (dateSchedules(date).find(x => x.ftId === tank.id) || { stops: [] }).stops; items.sort((a, b) => order.indexOf(lineKey(a.r.id, a.idx)) - order.indexOf(lineKey(b.r.id, b.idx))); }
       else items.sort((a, b) => String(a.r.time).localeCompare(String(b.r.time)));
       const open = items.filter(i => remainOf(i.l) > 0).length;
-      document.getElementById('fmOutBadge').textContent = `${open} belum diisi / ${items.length}`;
+      document.getElementById('fmOutBadge').textContent = `${open} perlu diisi`;
       document.getElementById('fmOutHint').textContent = tank.category === 'mobile_ft' ? 'Hanya unit yang sudah masuk rute FT ini' : tank.category === 'primer' ? 'Hanya unit Station yang sudah approval dan Yonyou' : 'Tangki sekunder tidak melayani request unit';
-      document.getElementById('fmOutList').innerHTML = items.map(({ r, l, idx }, n) => {
+      document.getElementById('fmOutList').innerHTML = items.filter(i => remainOf(i.l) > 0).map(({ r, l, idx }, n) => {
         const rem = remainOf(l), u = state.units.find(x => x.code === l.unitCode);
         return `<div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-[11px] ${rem === 0 ? 'opacity-60' : ''}"><div class="min-w-0"><b class="font-mono text-white">${n + 1}. ${esc(l.unitCode)}</b> <span class="text-slate-400">${esc(u ? u.name : '')}</span><div class="text-slate-400">${esc(r.time)} · ${esc(l.location)} · LC ${esc(l.blockLc || '-')} / ${esc(l.paddock || '-')} · Op ${esc(l.operator || '-')} · Yonyou ${esc(l.yonyouDoc || r.yonyouDoc || '-')}</div></div>${rem > 0 ? `<button data-rid="${esc(r.id)}" data-idx="${idx}" onclick="openExecModal(this.dataset.rid,+this.dataset.idx)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold whitespace-nowrap">Isi ${rem} L</button>` : '<span class="text-emerald-400 font-semibold">Selesai</span>'}</div>`;
       }).join('') || `<div class="text-slate-500 text-[11px]">${tank.category === 'mobile_ft' ? 'Belum ada rute untuk FT ini pada tanggal tersebut. Hubungi Warehouse.' : 'Tidak ada unit yang perlu diisi.'}</div>`;
@@ -2158,7 +2176,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!requireRole(['ADMIN'], 'Kelola Akun')) return;
       const a = state.accounts.find(x => x.id === id); if (!a) return;
       const g = (k, v) => { document.getElementById(k).value = v ?? ''; };
-      g('accEditId', a.id); g('accName', a.name); g('accEmail', a.email); g('accRole', a.role); g('accDivision', a.division); g('accManager', a.manager); g('accJobdesc', a.jobdesc);
+      g('accEditId', a.id); g('accName', a.name); g('accEmail', a.email); g('accRole', a.role); g('accDivision', a.division); g('accManager', a.manager); g('accJobdesc', a.jobdesc); g('accPhone', a.phone || '');
       document.getElementById('accEmail').readOnly = CLOUD && !!a.email;
       document.getElementById('accRole').disabled = (getActiveAccount() || {}).id === a.id;
       document.getElementById('accSubmitBtn').textContent = 'Simpan perubahan'; document.getElementById('accFormTitle').textContent = 'Edit Akun'; setFormModal('addAccountForm', true);
@@ -2179,7 +2197,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const editId = g('accEditId'), email = g('accEmail').toLowerCase();
       if (CLOUD && !email) return showToast('Email wajib diisi agar akun bisa login', 'warn');
       if (email && state.accounts.some(a => (a.email || '').toLowerCase() === email && a.id !== editId)) return showToast('Email sudah terdaftar', 'warn');
-      const data = { name: g('accName'), email, username: email ? email.split('@')[0] : g('accName').toLowerCase().replace(/\s+/g, '.'), role: document.getElementById('accRole').value, division: g('accDivision'), manager: g('accManager'), jobdesc: g('accJobdesc') };
+      const data = { name: g('accName'), email, username: email ? email.split('@')[0] : g('accName').toLowerCase().replace(/\s+/g, '.'), role: document.getElementById('accRole').value, division: g('accDivision'), manager: g('accManager'), jobdesc: g('accJobdesc'), phone: g('accPhone') };
       if (editId) {
         const a = state.accounts.find(x => x.id === editId); if (!a) return;
         if (document.getElementById('accRole').disabled) data.role = a.role;
