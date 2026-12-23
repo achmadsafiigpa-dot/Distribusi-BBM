@@ -2112,7 +2112,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('execHmInfo').textContent = type ? 'Memuat angka sebelumnya…' : '';
       if (!type) return;
       let list = state.transactions.filter(t => t.unit === code);
-      if (CLOUD && sb) {
+      list = list.concat(lsGet('fms_meters', []).filter(t => t.unit === code));
+      if (CLOUD && sb && !offline()) {
         const { data, error } = await sb.from('fms_transactions').select('data').eq('data->>unit', code).order('tx_date', { ascending: false }).limit(200);
         if (error) { if (meterCtx === ctx) document.getElementById('execHmInfo').textContent = 'Gagal memuat angka sebelumnya. Tutup lalu buka lagi.'; return; }
         list = list.concat(data.map(r => r.data));
@@ -2202,9 +2203,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (liters > rem + 0.001) return fail(`Diblokir: melebihi batas approved (${rem} L).`);
       const mat = document.getElementById('execMat').value || tankMats(tank)[0];
       if (liters > matStock(tank, mat) + 0.001) return fail(`Diblokir: stok ${mat} di tangki ${tank.id} hanya ${matStock(tank, mat)} L.`);
-      adjustMat(tank, mat, -liters);
-      l.filledLiters = Number(((Number(l.filledLiters) || 0) + liters).toFixed(2));
-      state.transactions.unshift({ ts: Date.now(), tx_ref: `${r.id}-${l.unitCode}-${Date.now().toString().slice(-4)}`, date: getTodayISO(), reqDate: r.date, reqId: r.id, tankId: tank.id, material: mat, shift: ses.shift, type: 'ISSUE', unit: l.unitCode, zone: l.location, blockLc: l.blockLc, hmKm: meter.value, ...(meter.reset ? { meterReset: true, note: `Meter diganti/koreksi, sebelumnya ${meter.prev}` } : {}), litersIn: 0, litersOut: liters, yonyouDoc: l.yonyouDoc || r.yonyouDoc, sessionId: ses.id, fuelman: ses.fuelmanName });
+      const tx = { ts: Date.now(), tx_ref: `${r.id}-${l.unitCode}-${Date.now().toString().slice(-4)}`, date: getTodayISO(), reqDate: r.date, reqId: r.id, tankId: tank.id, material: mat, shift: ses.shift, type: 'ISSUE', unit: l.unitCode, zone: l.location, blockLc: l.blockLc, hmKm: meter.value, ...(meter.reset ? { meterReset: true, note: `Meter diganti/koreksi, sebelumnya ${meter.prev}` } : {}), litersIn: 0, litersOut: liters, yonyouDoc: l.yonyouDoc || r.yonyouDoc, sessionId: ses.id, fuelman: ses.fuelmanName };
+      const item = { reqId: r.id, idx, mat, liters, tx };
+      if (offline() && !outboxSet([...outbox(), item])) return fail('Penyimpanan HP penuh. Catat di kertas.');
+      applyFill(item);
       saveState(); closeExecModal(); renderAll(); showToast(`Pengisian ${liters} L ke ${l.unitCode} tercatat`, 'success');
     });
 
@@ -3034,6 +3036,7 @@ function renderAll() {
       normalizeState(state);
       resolveSession();
       renderAll();
+      afterCloud();
     }
     function resolveSession() {
       if (!cloudUser) return;
@@ -3057,6 +3060,7 @@ function renderAll() {
       state.activeAccountId = acc.id; hideLogin();
     }
     function queueSync() {
+      if (CLOUD && offline()) { showToast('Mode lapangan: hanya pengisian unit yang disimpan. Aksi ini butuh sinyal.', 'warn'); return; }
       if (isViewer()) { showToast('Akun ini hanya untuk melihat, perubahan tidak disimpan', 'warn'); setTimeout(applyCloud, 0); return; }
       dirty++;
       syncChain = syncChain.then(doSync).catch(cloudError).finally(() => { dirty--; if (dirty === 0) applyCloud(); });
@@ -3113,7 +3117,11 @@ function renderAll() {
       metaCounters[key] = n; state.docCounterByDate[key] = n;
       return `REQ-${key.slice(4)}-${String(n).padStart(3, '0')}`;
     }
-    function cloudSignOut() { if (sb) sb.auth.signOut(); }
+    function cloudSignOut() {
+      if (outbox().length) return showToast('Masih ada pengisian belum terkirim. Kirim dulu sebelum logout.', 'error');
+      try { localStorage.removeItem('fms_snap'); localStorage.removeItem('fms_field'); } catch (e) { }
+      if (sb) sb.auth.signOut();
+    }
     const DEFAULT_PASS = '123456';
     function openPass(msg) {
       if (!CLOUD || !sb) return showToast('Ganti password hanya untuk mode login', 'warn');
@@ -3156,7 +3164,82 @@ function renderAll() {
     const today = getTodayISO();
     ['tsDate', 'topupDate'].forEach(id => { const el = document.getElementById(id); if (el) el.value = today; });
     if (!CLOUD) { const b = document.createElement('div'); b.className = 'fixed bottom-2 left-2 z-40 px-2.5 py-1 rounded-lg bg-amber-950 border border-amber-600 text-amber-200 text-[10px] font-semibold'; b.textContent = '⚠ MODE LOKAL: data hanya di browser ini. Isi supabase-config.js agar data online.'; document.body.appendChild(b); }
-    if (CLOUD) startCloud(); else renderAll();
+    // ===== Mode lapangan (offline) untuk Fuelman / Driver FT =====
+    const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+    const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+    const outbox = () => lsGet('fms_outbox', []);
+    const outboxSet = v => { const ok = lsSet('fms_outbox', v); fieldBar(); return ok; };
+    function offline() { return !navigator.onLine || !!lsGet('fms_field', false); }
+    const fieldUser = () => { const a = getActiveAccount(); return !!a && OPERATOR_ROLES.includes(a.role); };
+    function applyFill({ reqId, idx, mat, liters, tx }) {
+      const tank = state.tanks.find(t => t.id === tx.tankId), r = state.requests.find(x => x.id === reqId), l = r?.lines[idx];
+      if (!tank || !l || l.unitCode !== tx.unit) return false;
+      adjustMat(tank, mat, -liters);
+      l.filledLiters = Number(((Number(l.filledLiters) || 0) + liters).toFixed(2));
+      state.transactions.unshift(structuredClone(tx));
+      return true;
+    }
+    function fieldBar() {
+      let el = document.getElementById('fieldBar');
+      if (!el) { el = document.createElement('div'); el.id = 'fieldBar'; el.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:40'; document.body.appendChild(el); }
+      const n = outbox().length, off = offline();
+      el.innerHTML = !n && !fieldUser() ? '' : `<div class="flex items-center justify-between gap-2 p-2 rounded-xl text-xs border ${off ? 'bg-amber-950 border-amber-600 text-amber-200' : 'bg-slate-900 border-slate-700 text-slate-200'}"><span>${off ? 'MODE LAPANGAN (offline)' : 'Online'} · ${n} belum terkirim</span><button onclick="toggleField()" class="px-3 py-2 rounded-lg bg-sky-600 text-white">${lsGet('fms_field', false) ? 'Kirim / kembali online' : 'Mulai mode lapangan'}</button></div>`;
+    }
+    function toggleField() {
+      if (!navigator.onLine) return showToast('Belum ada sinyal', 'warn');
+      if (lsGet('fms_field', false)) { lsSet('fms_field', false); return location.reload(); }
+      if (!lsGet('fms_snap', null)) return showToast('Data belum siap, tunggu sebentar', 'warn');
+      lsSet('fms_field', true); fieldBar(); showToast('Mode lapangan aktif. Pengisian disimpan di HP.', 'success');
+    }
+    let flushing = false;
+    async function afterCloud() {
+      fieldBar();
+      if (offline() || !cloudReady) return;
+      if (fieldUser()) saveSnapshot();
+      if (flushing || !outbox().length) return;
+      flushing = true;
+      try {
+        // Hapus dari antrean hanya bila sudah benar-benar ada di server
+        const refs = outbox().map(x => x.tx.tx_ref);
+        const { data, error } = await sb.from('fms_transactions').select('data').in('data->>tx_ref', refs);
+        if (error) throw error;
+        const sent = new Set(data.map(r => r.data.tx_ref));
+        outboxSet(outbox().filter(x => !sent.has(x.tx.tx_ref)));
+        let changed = false, failed = 0;
+        outbox().forEach(item => {
+          if (state.transactions.some(t => t.tx_ref === item.tx.tx_ref)) return;
+          if (applyFill(item)) changed = true; else failed++;
+        });
+        if (failed) showToast(`${failed} pengisian belum bisa dikirim (request/tangki berubah). Hubungi Admin.`, 'error');
+        if (changed) { saveState(); showToast('Mengirim data lapangan…', 'success'); setTimeout(afterCloud, 4000); }
+      } catch (e) { cloudError(e); }
+      finally { flushing = false; }
+    }
+    let snapAt = 0;
+    async function saveSnapshot() {
+      const pick = ['activeAccountId', 'accounts', 'units', 'tanks', 'schedules', 'sessions', 'roleModules'];
+      const snap = Object.fromEntries(pick.map(k => [k, state[k]]));
+      const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+      snap.requests = state.requests.filter(r => String(r.date) >= since);
+      snap.transactions = state.transactions.filter(t => String(t.date) >= since);
+      if (!lsSet('fms_snap', snap)) return showToast('Penyimpanan HP penuh, mode lapangan tidak siap', 'error');
+      if (Date.now() - snapAt < 300000) return; snapAt = Date.now();
+      const units = [...new Set(snap.requests.flatMap(r => (r.lines || []).map(l => l.unitCode)))];
+      if (!units.length) return;
+      const { data } = await sb.from('fms_transactions').select('data').in('data->>unit', units).order('tx_date', { ascending: false }).limit(1000);
+      if (data) lsSet('fms_meters', data.map(r => r.data).filter(t => Number(t.hmKm) > 0).map(({ unit, hmKm, date, ts, time }) => ({ unit, hmKm, date, ts, time })));
+    }
+    function boot() {
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+      window.addEventListener('online', () => { if (!lsGet('fms_field', false) && (!sb || outbox().length)) location.reload(); else fieldBar(); });
+      window.addEventListener('offline', fieldBar);
+      const snap = lsGet('fms_snap', null);
+      if (!offline() || !snap) return startCloud();
+      state = normalizeState({ ...structuredClone(EMPTY_STATE), ...snap });
+      outbox().forEach(item => { if (!state.transactions.some(t => t.tx_ref === item.tx.tx_ref)) applyFill(item); });
+      hideLogin(); renderAll(); showTab('timesheet'); fieldBar();
+    }
+    if (CLOUD) boot(); else renderAll();
   </script>
 <script>
     async function deleteTx(ref) {
