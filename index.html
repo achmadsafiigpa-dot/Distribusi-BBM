@@ -501,8 +501,9 @@
 
           <div class="panel rounded-xl p-3 text-[11px]">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="text-xs font-bold text-white">Pemakaian per departemen / divisi</div>
+              <label class="px-2.5 py-1 rounded-lg bg-amber-700 text-white cursor-pointer">⬆ Upload histori (Admin)<input type="file" accept=".xlsx" class="hidden" onchange="importHistori(this)" /></label>
               <label class="px-2.5 py-1 rounded-lg bg-sky-600 text-white cursor-pointer">⬆ Upload departemen<input type="file" accept=".xlsx" class="hidden" onchange="uploadDept(this)" /></label></div>
-            <div class="max-h-64 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Departemen</th><th>Divisi</th><th class="text-right">Liter</th></tr></thead><tbody id="dDept"></tbody></table></div></div>
+            <div class="max-h-64 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Divisi</th><th>PT</th><th class="text-right">Liter</th></tr></thead><tbody id="dDept"></tbody></table></div></div>
 
           <div class="panel rounded-xl p-3 text-[11px]"><div class="text-xs font-bold text-white mb-1">Analisa konsumsi (liter per HM / KM)</div><div class="text-slate-400 mb-2">Standar awal (uji coba) dari histori 2026. Mengikuti periode report; unit butuh minimal 2 pembacaan meter.</div>
             <div class="max-h-72 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Unit</th><th>Kategori</th><th class="text-right">Selisih HM/KM</th><th class="text-right">Liter</th><th class="text-right">L per HM/KM</th><th class="text-right">Standar</th><th>Status</th></tr></thead><tbody id="dMeter"></tbody></table></div></div>
@@ -3369,15 +3370,37 @@ function renderAll() {
         top.innerHTML = Object.entries(units).sort((x, y) => y[1].l - x[1].l).slice(0, 10).map(([u, o], i) => `<tr><td>${i + 1}</td><td class="font-mono text-sky-300">${esc(u)}</td><td class="text-right font-mono">${o.n}x</td><td class="text-right font-mono">${dFmt(o.l)}</td></tr>`).join('') || '<tr><td colspan="4">Tidak ada pemakaian</td></tr>';
       } catch (e) { if (seq === dashSeq) { dashKey = ''; top.innerHTML = '<tr><td colspan="4">Gagal memuat</td></tr>'; cloudError(e); } }
     }
-    async function deptLoad() {
-      if (!CLOUD || !sb || !cloudReady) return;
-      const g = id => document.getElementById(id).value, from = g('rptFrom'), to = g('rptTo');
-      if (!from || !to) return setTimeout(deptLoad, 0);
-      const mat = g('rptMat');
-      const { data, error } = await sb.rpc('fms_dash_flow', { p_from: from, p_to: to, p_mat: mat === 'ALL' ? '' : mat });
-      if (error) return cloudError(error);
-      const dep = dSum(data || [], x => x.dept + '|' + x.divisi);
-      document.getElementById('dDept').innerHTML = Object.entries(dep).sort((x, y) => y[1] - x[1]).map(([k, v]) => { const [d, v2] = k.split('|'); return `<tr><td>${esc(d)}</td><td>${esc(v2)}</td><td class="text-right font-mono">${dFmt(v)}</td></tr>`; }).join('') || '<tr><td colspan="3">Tidak ada pemakaian</td></tr>';
+    function deptLoad() {
+      const g = id => document.getElementById(id).value, mat = g('rptMat');
+      const dep = {};
+      state.transactions.filter(t => Number(t.litersOut) > 0 && t.date >= g('rptFrom') && t.date <= g('rptTo') && (mat === 'ALL' || txMat(t) === mat)).forEach(t => {
+        const k = (t.divisi || (state.requests.find(r => r.id === t.reqId) || {}).division || '(kosong)') + '|' + (t.pt || 'GPA');
+        dep[k] = (dep[k] || 0) + Number(t.litersOut);
+      });
+      document.getElementById('dDept').innerHTML = Object.entries(dep).sort((x, y) => y[1] - x[1]).map(([k, v]) => { const [d, pt] = k.split('|'); return `<tr><td>${esc(d)}</td><td>${esc(pt)}</td><td class="text-right font-mono">${Math.round(v).toLocaleString('id-ID')}</td></tr>`; }).join('') || '<tr><td colspan="3">Tidak ada pemakaian</td></tr>';
+    }
+    // Admin: masukkan file histori. ID tetap (H26-…) sehingga aman diulang bila terputus.
+    async function importHistori(input) {
+      const file = input.files[0]; input.value = '';
+      if (!file) return;
+      if (!CLOUD || !sb || !isAdminAcc()) return showToast('Hanya Admin', 'error');
+      try {
+        const wb = XLSX.read(await file.arrayBuffer()), ws = wb.Sheets.Transaksi_2026;
+        if (!ws) return showToast('Sheet Transaksi_2026 tidak ditemukan', 'error');
+        const str = v => String(v ?? '').trim(), num = v => Number(v) || 0;
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' }).filter(r => str(r.tx_ref).startsWith('H26-') && typeof r['date*'] === 'number').map(r => {
+          const data = { tx_ref: str(r.tx_ref), date: new Date(Math.round((r['date*'] - 25569) * 864e5)).toISOString().slice(0, 10), tankId: str(r['tankId*']), material: str(r['material*']), type: str(r['type*']), divisi: str(r.Devisi), pt: str(r.PT), unit: str(r.unit), zone: str(r.zone), blockLc: str(r.blockLc), hmKm: num(r.hmKm), litersIn: num(r.litersIn), litersOut: num(r.litersOut), yonyouDoc: str(r.yonyouDoc), giNo: str(r.giNo), operator: str(r.Operator), fuelman: str(r.fuelman), shift: str(r.shift), note: str(r.note), imported: 'H2026' };
+          if (typeof r.time === 'number') { const m = Math.round((r.time % 1) * 1440); data.time = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+          return { id: data.tx_ref, data };
+        });
+        if (!rows.length || !confirm(`Masukkan ${rows.length.toLocaleString('id-ID')} baris histori? Pastikan SQL hapus histori lama sudah dijalankan.`)) return;
+        for (let i = 0; i < rows.length; i += 500) {
+          const { error } = await sb.from('fms_transactions').upsert(rows.slice(i, i + 500));
+          if (error) throw new Error(`Berhenti di baris ${i + 1}: ${error.message}. Ulangi upload file yang sama.`);
+          if (i % 5000 === 0) showToast(`Mengunggah ${i.toLocaleString('id-ID')} / ${rows.length.toLocaleString('id-ID')}`, 'success');
+        }
+        alert('Selesai. Halaman akan dimuat ulang.'); location.reload();
+      } catch (e) { alert(e.message); }
     }
     async function uploadDept(input) {
       const f = input.files[0]; input.value = '';
