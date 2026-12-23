@@ -2280,6 +2280,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!requireRole(['ADMIN'], 'Kelola Akun')) return;
       resetAccountForm(); if (accRoleFilter !== 'ALL') document.getElementById('accRole').value = accRoleFilter; document.getElementById('accFormTitle').textContent = 'Tambah Akun'; setFormModal('addAccountForm', true); document.getElementById('accName').focus();
     }
+    async function resetPass(email) {
+      if (!CLOUD || !sb || !isAdminAcc()) return showToast('Hanya Admin', 'error');
+      if (!confirm(`Reset password ${email} ke ${DEFAULT_PASS}?`)) return;
+      const { error } = await sb.rpc('fms_reset_password', { p_email: email });
+      if (error) return showToast('Reset gagal: ' + error.message, 'error');
+      showToast(`Password ${email} sekarang ${DEFAULT_PASS}`, 'success');
+    }
     function editAccount(id) {
       if (!requireRole(['ADMIN'], 'Kelola Akun')) return;
       const a = state.accounts.find(x => x.id === id); if (!a) return;
@@ -2527,7 +2534,7 @@ function renderMaster() {
       { const ue = document.getElementById('appBaseUrl'); if (ue && document.activeElement !== ue) ue.value = getAppBaseUrl(); }
       document.getElementById('masterAccountsCount').textContent = state.accounts.length;
       document.getElementById('accRoleTabs').innerHTML = [['ALL', 'Semua', state.accounts.length], ...ROLES.map(r => [r, ROLE_LABEL[r], state.accounts.filter(a => a.role === r).length])].map(([k, l, n]) => `<button type="button" data-role="${k}" onclick="setAccRoleFilter(this.dataset.role)" class="px-2.5 py-1 rounded-full border ${accRoleFilter === k ? 'bg-sky-600 border-sky-500 text-white font-semibold' : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'}">${esc(l)} <span class="${accRoleFilter === k ? 'text-sky-100' : 'text-slate-500'}">${n}</span></button>`).join('');
-      const accRow = a => `<tr><td><div class="font-semibold text-white">${esc(a.name)}</div><div class="text-[10px] text-slate-400">${esc(a.email || a.username || '')}</div></td><td>${esc(ROLE_LABEL[a.role] || a.role)}</td><td class="text-sky-300">${esc(a.division)}</td><td class="text-amber-300">${esc(a.manager)}</td><td class="text-slate-300">${esc(a.jobdesc || '-')}</td><td class="whitespace-nowrap">${adm ? `<button data-id="${esc(a.id)}" onclick="editAccount(this.dataset.id)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px]">Edit</button> <button data-id="${esc(a.id)}" onclick="deleteAccount(this.dataset.id)" class="px-2 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-[10px]">Hapus</button>` : ''}</td></tr>`;
+      const accRow = a => `<tr><td><div class="font-semibold text-white">${esc(a.name)}</div><div class="text-[10px] text-slate-400">${esc(a.email || a.username || '')}</div></td><td>${esc(ROLE_LABEL[a.role] || a.role)}</td><td class="text-sky-300">${esc(a.division)}</td><td class="text-amber-300">${esc(a.manager)}</td><td class="text-slate-300">${esc(a.jobdesc || '-')}</td><td class="whitespace-nowrap">${isAdminAcc() ? `<button data-email="${esc(a.email)}" onclick="resetPass(this.dataset.email)" class="px-2 py-1 mr-1 rounded bg-amber-700 text-white">Reset password</button>` : ''}${adm ? `<button data-id="${esc(a.id)}" onclick="editAccount(this.dataset.id)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px]">Edit</button> <button data-id="${esc(a.id)}" onclick="deleteAccount(this.dataset.id)" class="px-2 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-[10px]">Hapus</button>` : ''}</td></tr>`;
       document.getElementById('masterAccountsBody').innerHTML = (accRoleFilter === 'ALL'
         ? ROLES.map(r => { const l = state.accounts.filter(a => a.role === r); return l.length ? `<tr><td colspan="6" class="bg-slate-900 text-sky-300 font-bold text-[11px] py-1.5">${esc(ROLE_LABEL[r])} (${l.length})</td></tr>` + l.map(accRow).join('') : ''; }).join('')
         : state.accounts.filter(a => a.role === accRoleFilter).map(accRow).join('')) || `<tr><td colspan="6" class="py-4 text-center text-slate-500">Belum ada akun ${esc(ROLE_LABEL[accRoleFilter] || '')}. Klik "+ Tambah Akun".</td></tr>`;
