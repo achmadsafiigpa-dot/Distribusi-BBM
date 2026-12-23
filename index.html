@@ -122,6 +122,10 @@
 
         <div class="flex items-center gap-1.5 shrink-0">
           <select id="accountSwitcher" onchange="switchAccount(this.value)" class="bg-slate-900 border border-slate-700 text-slate-100 text-[11px] rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-sky-500"></select>
+          <button onclick="openStock()" class="px-2 py-1 rounded-md bg-emerald-700 text-white text-[11px]">⛽ Cek Stock</button>
+          <dialog id="stockDlg" class="bg-slate-900 text-slate-200 border border-slate-700 rounded-xl p-4 w-80 text-xs">
+            <div class="flex justify-between items-center mb-2"><b class="text-sm">Stock per tangki</b><button onclick="this.closest('dialog').close()">✕</button></div>
+            <div id="stockList" class="max-h-80 overflow-auto"></div></dialog>
           <button id="btnPass" onclick="openPass()" class="px-2 py-1 rounded-md bg-slate-800 border border-slate-700 text-[11px] hover:bg-slate-700">Ganti password</button>
           <dialog id="passDlg" class="bg-slate-900 text-slate-200 border border-slate-700 rounded-xl p-4 w-72 text-xs">
             <div class="font-bold text-sm mb-2">Ganti password</div><div id="passMsg" class="mb-2 text-amber-300"></div>
@@ -508,6 +512,10 @@
           <div class="panel rounded-xl p-3 text-[11px]"><div class="text-xs font-bold text-white mb-1">Analisa konsumsi (liter per HM / KM)</div><div class="text-slate-400 mb-2">Standar awal (uji coba) dari histori 2026. Mengikuti periode report; unit butuh minimal 2 pembacaan meter.</div>
             <div class="max-h-72 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Unit</th><th>Kategori</th><th class="text-right">Selisih HM/KM</th><th class="text-right">Liter</th><th class="text-right">L per HM/KM</th><th class="text-right">Standar</th><th>Status</th></tr></thead><tbody id="dMeter"></tbody></table></div></div>
 
+          <div class="panel rounded-xl p-3 text-[11px]"><div class="text-xs font-bold text-white mb-1">Permintaan vs realisasi</div><div id="vsSum" class="text-slate-400 mb-2"></div>
+            <div class="max-h-72 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Tanggal</th><th>No. Request</th><th>Divisi</th><th>Unit</th><th class="text-right">Diminta</th><th class="text-right">Disetujui</th><th class="text-right">Realisasi</th><th class="text-right">Sisa</th></tr></thead><tbody id="vsBody"></tbody></table></div></div>
+          <label id="padUp" class="inline-block px-2.5 py-1 rounded-lg bg-slate-700 text-white text-[11px] cursor-pointer">⬆ Upload Paddock–Block LC (Admin)<input type="file" accept=".xlsx" class="hidden" onchange="uploadPaddock(this)" /></label>
+
           <div id="rptKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -529,6 +537,20 @@
 
         <!-- SECTION 7: DASHBOARD & HISTORI -->
         <section id="tab-dashboard" class="tab-panel hidden space-y-3">
+          <div class="panel rounded-xl p-3 space-y-2 text-[11px]">
+            <div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm text-white">FUEL PRIMER <span id="fpInfo" class="font-normal text-slate-400 text-[11px]"></span></b>
+              <div class="flex flex-wrap gap-2 items-center"><select id="fpMat" onchange="yearDraw(true)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="solar">Solar (B40/B50/B100)</option><option value="all">Semua BBM</option></select>
+              <label><input type="checkbox" id="fpTf" onchange="yearDraw()" /> Hitung transfer</label>
+              <label>Death stock (KL) <input type="number" id="fpDead" value="66" onchange="saveDead()" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /></label></div></div>
+            <div id="fpMonths" class="grid grid-cols-6 lg:grid-cols-12 gap-1"></div>
+            <div id="fpKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div></div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
+            <div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Stock per SLOC (KL, saat ini)</div><table class="w-full tbl text-left"><thead><tr><th>Storage</th><th class="text-right">Kapasitas</th><th class="text-right">Stock</th></tr></thead><tbody id="fpTank"></tbody></table></div>
+            <div class="panel rounded-xl p-3 lg:col-span-2"><div class="text-xs font-bold text-white mb-2">Konsumsi per bulan (KL)</div><div class="h-56"><canvas id="fpMonth"></canvas></div></div>
+          </div>
+          <div class="panel rounded-xl p-3 "><div class="text-xs font-bold text-white mb-2">Konsumsi per SLOC, setahun (KL) · oranye = transfer</div><div class="h-56"><canvas id="fpSloc"></canvas></div></div>
+
+          
           <div class="grid grid-cols-2 lg:grid-cols-5 gap-2" id="kpiGrid"></div>
           <div class="panel rounded-xl p-3 space-y-2 text-[11px]">
             <div class="text-xs font-bold text-white">Stock per material <span class="font-normal text-slate-400">(klik material untuk lihat storage)</span></div>
@@ -1111,8 +1133,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             ${['F1','F2','F3','F4','F5','Fuel Station'].map(loc => `<option value="${loc}" ${location === loc ? 'selected' : ''}>${loc}</option>`).join('')}
           </select>
         </td>
-        <td class="p-1.5"><input type="text" value="${line.blockLc || ''}" placeholder="LC-11A" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-lc" /></td>
-        <td class="p-1.5"><input type="text" value="${line.paddock || ''}" placeholder="PAD-01" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-paddock" /></td>
+        <td class="p-1.5"><input type="text" value="${line.blockLc || ''}" placeholder="LC-11A" list="dlLc" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-lc" /></td>
+        <td class="p-1.5"><input type="text" value="${line.paddock || ''}" placeholder="PAD-01" list="dlPad" onchange="onPaddock(this)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-paddock" /></td>
         <td class="p-1.5 text-center"><button type="button" onclick="this.closest('tr').remove();recalcModalTotal()" class="text-rose-400 hover:text-rose-300 font-bold">✕</button></td>
       `;
       tbody.appendChild(tr);
@@ -1878,7 +1900,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         <tr><td>Pemohon</td><td>: ${esc(r.requestorName)} (${esc(r.phone)})</td><td>Manager</td><td>: ${esc(r.manager)}</td></tr></table>
         <table><thead><tr><th>No</th><th>Kode Unit</th><th>Nama Unit</th><th>Operator</th><th>Mode</th><th>Lokasi</th><th>LC / Paddock</th><th>Diminta (L)</th><th>Disetujui (L)</th><th>No. Yonyou</th></tr></thead>
         <tbody>${rows}<tr><td colspan="8" class="r"><b>TOTAL DISETUJUI</b></td><td class="r"><b>${total}</b></td><td></td></tr></tbody></table>
-        <div class="sign"><div>Pemohon<div class="sp"></div><div class="nm">${esc(r.requestorName)}</div></div><div>Menyetujui (Manager)<div class="sp"></div><div class="nm">${esc(r.decidedBy || r.manager)}<br>${esc(fmt(r.decidedAt))}</div></div><div>KTU<div class="sp"></div><div class="nm">${esc(r.yonyouBy || getActiveAccount().name)}<br>${esc(fmt(r.yonyouAt))}</div></div><div>Fuelman / Penerima<div class="sp"></div><div class="nm">&nbsp;</div></div></div>
+        <div class="sign"><div>Pemohon<div class="sp"></div><div class="nm">${esc(r.requestorName)}</div></div><div>Menyetujui (Manager)<div class="sp">${r.decidedBy && r.decidedAt ? '<small>✔ Ditandatangani secara elektronik</small>' : ''}</div><div class="nm">${esc(r.decidedBy || r.manager)}<br>${esc(fmt(r.decidedAt))}</div></div><div>KTU<div class="sp">${r.yonyouBy ? '<small>✔ Ditandatangani secara elektronik</small>' : ''}</div><div class="nm">${esc(r.yonyouBy || getActiveAccount().name)}<br>${esc(fmt(r.yonyouAt))}</div></div><div>Fuelman / Penerima<div class="sp"></div><div class="nm">&nbsp;</div></div></div>
         <div class="note">Dicetak ${esc(fmt(new Date().toISOString()))} oleh ${esc(getActiveAccount().name)}.</div>`);
     }
 
@@ -2765,7 +2787,7 @@ function renderMaster() {
       document.getElementById('rptStockMatrix').innerHTML = `<thead><tr>${th('Tangki')}${cols.map(i => th(MONTHS[i], 1)).join('')}</tr></thead><tbody>${Object.entries(c.srTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => `<tr>${td(esc(tk), 'font-mono text-sky-300')}${cols.map(i => td(v[i] == null ? '-' : fmtL(v[i]), 'text-right font-mono')).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="text-center text-slate-500 py-3">Belum ada data Stock Report</td></tr>`}</tbody>`;
       const LIM = 300, rows = c.detail.slice(-LIM).reverse();
       document.getElementById('rptDetailInfo').textContent = `${c.detail.length.toLocaleString('id-ID')} transaksi sesuai filter${c.detail.length > LIM ? `, ditampilkan ${LIM} terbaru. Download Excel untuk semuanya.` : '.'}`;
-      setTimeout(renderMeter, 0);
+      setTimeout(renderMeter, 0); setTimeout(renderVs, 0);
       document.getElementById('rptDetail').innerHTML = rows.map(t => `<tr>${td(esc(t.date))}${td(esc(timeOf(t) || '-'))}${td(esc(t.tx_ref), 'font-mono text-[10px]')}${td(esc(t.tankId), 'font-mono text-sky-300')}${td(esc(txMat(t)))}${td(esc(t.unit || '-'), 'font-mono')}${td(esc(t.hmKm || '-'), 'text-right font-mono')}${td(Number(t.litersIn) > 0 ? fmtL(t.litersIn) : '-', 'text-right font-mono text-emerald-400')}${td(Number(t.litersOut) > 0 ? fmtL(t.litersOut) : '-', 'text-right font-mono text-amber-300')}${td(esc(t.yonyouDoc || '-'))}${td(esc(t.giNo || '-'))}${td(esc(t.fuelman || '-'))}${isAdminAcc() ? `<td><button onclick="deleteTx('${esc(t.tx_ref)}')" class="px-2 py-0.5 rounded bg-rose-800 text-white text-[10px]">Hapus</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="12" class="text-center text-slate-500 py-4">Tidak ada transaksi pada filter ini</td></tr>';
       const cv = document.getElementById('chartRpt');
       if (cv && window.Chart) {
@@ -3045,6 +3067,7 @@ function renderAll() {
       resolveSession();
       renderAll();
       afterCloud();
+      loadPaddock();
     }
     function resolveSession() {
       if (!cloudUser) return;
@@ -3343,7 +3366,48 @@ function renderAll() {
       const kpi = document.getElementById('kpiStok'); if (kpi) kpi.textContent = dFmt(Object.values(mats).reduce((a, v) => a + v, 0)) + ' L';
     }
     const monday = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
+    // ===== Fuel Primer =====
+    let fpData = null, fpRef = null, fpSel = 0;
+    const kl = v => (v / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    async function yearDraw(reload) {
+      const tab = document.getElementById('tab-dashboard');
+      if (!CLOUD || !sb || !cloudReady || !window.Chart || tab.classList.contains('hidden')) return;
+      const today = getTodayISO(), year = Number(today.slice(0, 4));
+      if (!fpSel) fpSel = Number(today.slice(5, 7));
+      if (reload || !fpData || fpRef !== balCache) {
+        fpRef = balCache;
+        const [a, b, c] = await Promise.all([sb.rpc('fms_fuel_year', { p_year: year }), sb.rpc('fms_dash_stock'), sb.from('fms_meta').select('data').eq('id', 'dashboard')]);
+        if (a.error || b.error) { document.getElementById('fpInfo').textContent = 'Gagal memuat. Sudah jalankan dashboard.sql?'; return; }
+        fpData = { flow: a.data || [], stock: b.data || [] };
+        if (c.data && c.data[0]) document.getElementById('fpDead').value = c.data[0].data.dead;
+      }
+      const ok = m => document.getElementById('fpMat').value === 'all' || /^B(40|50|100)$/i.test(m), tf = document.getElementById('fpTf').checked;
+      const flow = fpData.flow.filter(x => ok(x.material)), stock = fpData.stock.filter(x => ok(x.material));
+      const names = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const months = names.map((_, i) => flow.filter(x => x.bulan === i + 1 && (tf || !x.transfer)).reduce((a, x) => a + Number(x.liters), 0));
+      const total = stock.reduce((a, x) => a + Number(x.qty), 0), dead = (Number(document.getElementById('fpDead').value) || 0) * 1000;
+      const days = fpSel === Number(today.slice(5, 7)) ? Number(today.slice(8, 10)) : new Date(year, fpSel, 0).getDate();
+      const use = months[fpSel - 1], rate = use / days, usable = Math.max(total - dead, 0);
+      document.getElementById('fpInfo').textContent = `Update ${today}`;
+      document.getElementById('fpMonths').innerHTML = names.map((n, i) => `<button onclick="fpSel=${i + 1};yearDraw()" class="py-1 rounded border ${fpSel === i + 1 ? 'bg-emerald-600 text-white border-emerald-400' : 'border-slate-700'}">${n}</button>`).join('');
+      document.getElementById('fpKpi').innerHTML = [['Total stock', kl(total) + ' KL', `Bisa dipakai ${kl(usable)} KL`], [`Konsumsi ${names[fpSel - 1]}`, kl(use) + ' KL', ''], ['Rata-rata', kl(rate) + ' KL/hari', `${days} hari`], ['Stock coverage', rate ? (total / rate).toFixed(1) + ' hari' : '-', rate ? `Tanpa death stock: ${(usable / rate).toFixed(1)} hari` : '']]
+        .map(([t, v, n]) => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800"><div class="text-slate-400">${t}</div><div class="text-xl font-bold text-white">${v}</div><div class="text-slate-500">${n}</div></div>`).join('');
+      const per = {}; stock.forEach(x => per[x.tank] = (per[x.tank] || 0) + Number(x.qty));
+      const tanks = [...new Set([...state.tanks.map(t => t.id), ...Object.keys(per)])].sort(), cap = id => Number((state.tanks.find(t => t.id === id) || {}).capacity) || 0;
+      const capAll = tanks.reduce((a, t) => a + cap(t), 0);
+      document.getElementById('fpTank').innerHTML = tanks.map(t => `<tr><td class="font-mono">${esc(t)}</td><td class="text-right">${kl(cap(t))}</td><td class="text-right font-mono ${per[t] < 0 ? 'text-rose-300' : ''}">${kl(per[t] || 0)}</td></tr>`).join('') + `<tr class="font-bold text-white"><td>Total${capAll ? ` (${Math.round(total / capAll * 100)}%)` : ''}</td><td class="text-right">${kl(capAll)}</td><td class="text-right">${kl(total)}</td></tr>`;
+      dChart('fpMonth', 'bar', names, months.map(v => v / 1000), '#0e7490');
+      const sl = {}; flow.forEach(x => { const o = sl[x.tank] = sl[x.tank] || [0, 0]; o[x.transfer ? 1 : 0] += Number(x.liters) / 1000; });
+      const keys = Object.keys(sl).sort((a, b) => sl[b][0] + sl[b][1] - sl[a][0] - sl[a][1]);
+      if (dCharts.fpSloc) dCharts.fpSloc.destroy();
+      dCharts.fpSloc = new Chart(document.getElementById('fpSloc'), { type: 'bar', data: { labels: keys, datasets: [{ label: 'Konsumsi', data: keys.map(k => sl[k][0]), backgroundColor: '#0e7490' }, { label: 'Transfer', data: keys.map(k => sl[k][1]), backgroundColor: '#f97316' }] }, options: { maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } } });
+    }
+    async function saveDead() {
+      if (isAdminAcc()) await sb.from('fms_meta').upsert({ id: 'dashboard', data: { dead: Number(document.getElementById('fpDead').value) || 0 } });
+      yearDraw();
+    }
     async function dashLoad() {
+      yearDraw();
       const tab = document.getElementById('tab-dashboard');
       if (!CLOUD || !sb || !cloudReady || !window.Chart || tab.classList.contains('hidden')) return;
       const mat = document.getElementById('dMat'), per = document.getElementById('dPer').value, mEl = document.getElementById('dMonth');
@@ -3378,6 +3442,56 @@ function renderAll() {
         dep[k] = (dep[k] || 0) + Number(t.litersOut);
       });
       document.getElementById('dDept').innerHTML = Object.entries(dep).sort((x, y) => y[1] - x[1]).map(([k, v]) => { const [d, pt] = k.split('|'); return `<tr><td>${esc(d)}</td><td>${esc(pt)}</td><td class="text-right font-mono">${Math.round(v).toLocaleString('id-ID')}</td></tr>`; }).join('') || '<tr><td colspan="3">Tidak ada pemakaian</td></tr>';
+    }
+    function renderVs() {
+      const g = id => document.getElementById(id).value, n = v => Math.round(v).toLocaleString('id-ID');
+      let req = 0, app = 0, real = 0;
+      const rows = state.requests.filter(r => r.date >= g('rptFrom') && r.date <= g('rptTo')).flatMap(r => (r.lines || []).map(l => {
+        const a = { r, l, d: Number(l.liters) || 0, a: ['REJECTED', 'PENDING'].includes(r.status) ? 0 : Number(l.approvedLiters) || 0, f: Number(l.filledLiters) || 0 };
+        req += a.d; app += a.a; real += a.f; return a;
+      }));
+      document.getElementById('vsSum').textContent = `Diminta ${n(req)} L · Disetujui ${n(app)} L · Realisasi ${n(real)} L${app ? ` (${Math.round(real / app * 100)}%)` : ''}`;
+      document.getElementById('vsBody').innerHTML = rows.slice(0, 300).map(x => `<tr><td>${esc(x.r.date)}</td><td class="font-mono">${esc(x.r.id)}</td><td>${esc(x.r.division)}</td><td class="font-mono text-sky-300">${esc(x.l.unitCode)}</td><td class="text-right">${n(x.d)}</td><td class="text-right">${n(x.a)}</td><td class="text-right">${n(x.f)}</td><td class="text-right">${n(Math.max(x.a - x.f, 0))}</td></tr>`).join('') || '<tr><td colspan="8">Tidak ada request di periode ini</td></tr>';
+    }
+    async function openStock() {
+      const el = document.getElementById('stockList'); el.textContent = 'Memuat…';
+      document.getElementById('stockDlg').showModal();
+      let rows = state.tanks.flatMap(t => tankMats(t).map(m => ({ tank: t.id, material: m, qty: matStock(t, m) }))), note = '';
+      if (CLOUD && sb) {
+        const { data, error } = await sb.rpc('fms_dash_stock');
+        if (error) note = 'Gagal memuat dari server, angka di HP ini mungkin belum terbaru.'; else rows = data;
+      }
+      el.innerHTML = (note ? `<div class="text-amber-300 mb-1">${note}</div>` : '') + rows.filter(x => Number(x.qty) !== 0).sort((a, b) => String(a.tank).localeCompare(String(b.tank))).map(x => `<div class="flex justify-between border-b border-slate-800 py-1"><span><b class="font-mono text-sky-300">${esc(x.tank)}</b> · ${esc(x.material)}</span><b class="font-mono ${x.qty < 0 ? 'text-rose-300' : 'text-emerald-400'}">${Math.round(x.qty).toLocaleString('id-ID')} L</b></div>`).join('');
+    }
+    // Paddock Agri → Block LC
+    let padMap = null;
+    function fillPadLists() {
+      const set = (id, arr) => { let d = document.getElementById(id); if (!d) { d = document.createElement('datalist'); d.id = id; document.body.appendChild(d); } d.innerHTML = [...new Set(arr)].sort().map(v => `<option value="${esc(v)}">`).join(''); };
+      set('dlPad', Object.keys(padMap || {})); set('dlLc', Object.values(padMap || {}));
+    }
+    async function loadPaddock() {
+      if (padMap || !CLOUD || !sb) return;
+      const { data } = await sb.from('fms_meta').select('data').eq('id', 'paddocks');
+      if (data && data[0]) { padMap = data[0].data.map; fillPadLists(); }
+    }
+    function onPaddock(el) {
+      const lc = (padMap || {})[el.value.trim().toUpperCase()];
+      if (lc) el.closest('tr').querySelector('.line-lc').value = lc;
+    }
+    async function uploadPaddock(input) {
+      const file = input.files[0]; input.value = '';
+      if (!file) return;
+      if (!CLOUD || !sb || !isAdminAcc()) return showToast('Hanya Admin', 'error');
+      const wb = XLSX.read(await file.arrayBuffer()), map = {};
+      XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' }).forEach(r => {
+        const p = String(r.Paddock).trim().toUpperCase(), lc = String(r['Block LC']).trim().toUpperCase();
+        if (p && lc && p !== 'UNDEFINED') map[p] = lc;
+      });
+      const n = Object.keys(map).length;
+      if (!n) return showToast('Kolom harus berjudul "Paddock" dan "Block LC"', 'error');
+      const { error } = await sb.from('fms_meta').upsert({ id: 'paddocks', data: { map } });
+      if (error) return cloudError(error);
+      padMap = map; fillPadLists(); showToast(`${n} paddock tersimpan`, 'success');
     }
     // Admin: masukkan file histori. ID tetap (H26-…) sehingga aman diulang bila terputus.
     async function importHistori(input) {
