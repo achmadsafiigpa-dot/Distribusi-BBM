@@ -97,6 +97,7 @@
           </div>
         </div>
         <button data-tab="report" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">📈 Report Transaksi</button>
+        <button data-tab="detail" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">📑 Detail Report</button>
         <button data-tab="dashboard" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">📊 Dashboard</button>
       </nav>
 
@@ -483,10 +484,10 @@
         <section id="tab-report" class="tab-panel hidden space-y-3">
           <div class="panel rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div><div class="text-sm font-bold text-white">Report Transaksi &amp; Stock per Tangki</div><div class="text-[11px] text-slate-400">Rekap per tangki dan material berdasarkan rentang tanggal (dalam satu tahun). Semua tabel bisa didownload ke Excel.</div></div>
+              <div><div class="text-sm font-bold text-white">Report Transaksi</div><div class="text-[11px] text-slate-400">Daftar transaksi berdasarkan rentang tanggal (dalam satu tahun). Bisa didownload ke Excel.</div></div>
               <div class="flex flex-wrap gap-1.5 text-[11px]">
                 <button onclick="exportReportExcel()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-white">⬇ Excel Report (sesuai filter)</button>
-                <button onclick="exportAllTransactionsExcel()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 font-semibold text-white">⬇ Semua Transaksi</button>
+                <button onclick="exportAllTransactionsExcel()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 font-semibold text-white">⬇ Semua Transaksi</button><label class="px-2.5 py-1 rounded-lg bg-amber-700 text-white cursor-pointer">⬆ Upload histori (Admin)<input type="file" accept=".xlsx" class="hidden" onchange="importHistori(this)" /></label>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -498,41 +499,42 @@
               <select id="rptMat" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="rptGi" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="ALL">Semua status GI</option><option value="WAIT">Belum GI</option><option value="DONE">Sudah GI</option></select>
               <select id="rptType" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
-              <select id="rptMetric" onchange="renderReport()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <input type="search" id="rptQ" oninput="renderReport()" placeholder="Cari unit / ref / Yonyou / GI" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 w-48" />
+            </div>
+          </div>
+
+          <label id="padUp" class="inline-block px-2.5 py-1 rounded-lg bg-slate-700 text-white text-[11px] cursor-pointer">⬆ Upload Paddock–Block LC (Admin)<input type="file" accept=".xlsx" class="hidden" onchange="uploadPaddock(this)" /></label>
+
+          <div id="rptKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
+
+          <div class="panel rounded-xl p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs font-bold text-white">Detail transaksi</div><div id="rptDetailInfo" class="text-[11px] text-slate-400"></div></div>
+            <div class="overflow-x-auto max-h-96"><table class="w-full tbl text-left"><thead><tr><th>Tanggal</th><th>Jam</th><th>Ref</th><th>Tangki</th><th>Material</th><th>Unit / Sumber</th><th class="text-right">HM/KM</th><th class="text-right">Masuk</th><th class="text-right">Keluar</th><th>Yonyou / MT</th><th>No. GI</th><th>Fuelman</th></tr></thead><tbody id="rptDetail"></tbody></table></div>
+          </div>
+        </section>
+
+        <section id="tab-detail" class="tab-panel hidden space-y-3">
+          <div class="panel rounded-xl p-3 space-y-2">
+            <div class="text-sm font-bold text-white">Detail Report</div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span class="text-slate-400">Dari</span>
+              <input type="date" id="dtlFrom" onchange="renderDetail()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
+              <span class="text-slate-400">s/d</span>
+              <input type="date" id="dtlTo" onchange="renderDetail()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
+              <select id="dtlMat" onchange="renderDetail()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
             </div>
           </div>
 
           <div class="panel rounded-xl p-3 text-[11px]">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="text-xs font-bold text-white">Pemakaian per departemen / divisi</div>
-              <label class="px-2.5 py-1 rounded-lg bg-amber-700 text-white cursor-pointer">⬆ Upload histori (Admin)<input type="file" accept=".xlsx" class="hidden" onchange="importHistori(this)" /></label>
               <label class="px-2.5 py-1 rounded-lg bg-sky-600 text-white cursor-pointer">⬆ Upload departemen<input type="file" accept=".xlsx" class="hidden" onchange="uploadDept(this)" /></label></div>
             <div class="max-h-64 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Divisi</th><th>PT</th><th class="text-right">Liter</th></tr></thead><tbody id="dDept"></tbody></table></div></div>
 
-          <div class="panel rounded-xl p-3 text-[11px]"><div class="text-xs font-bold text-white mb-1">Analisa konsumsi (liter per HM / KM)</div><div class="text-slate-400 mb-2">Standar awal (uji coba) dari histori 2026. Mengikuti periode report; unit butuh minimal 2 pembacaan meter.</div>
+          <div class="panel rounded-xl p-3 text-[11px]"><div class="text-xs font-bold text-white mb-1">Analisa konsumsi (liter per HM / KM)</div><div class="text-slate-400 mb-2">Standar awal (uji coba) dari histori 2026. Mengikuti periode di atas; unit butuh minimal 2 pembacaan meter.</div>
             <div class="max-h-72 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Unit</th><th>Kategori</th><th class="text-right">Selisih HM/KM</th><th class="text-right">Liter</th><th class="text-right">L per HM/KM</th><th class="text-right">Standar</th><th>Status</th></tr></thead><tbody id="dMeter"></tbody></table></div></div>
 
           <div class="panel rounded-xl p-3 text-[11px]"><div class="text-xs font-bold text-white mb-1">Permintaan vs realisasi</div><div id="vsSum" class="text-slate-400 mb-2"></div>
             <div class="max-h-72 overflow-auto"><table class="w-full tbl text-left"><thead><tr><th>Tanggal</th><th>No. Request</th><th>Divisi</th><th>Unit</th><th class="text-right">Diminta</th><th class="text-right">Disetujui</th><th class="text-right">Realisasi</th><th class="text-right">Sisa</th></tr></thead><tbody id="vsBody"></tbody></table></div></div>
-          <label id="padUp" class="inline-block px-2.5 py-1 rounded-lg bg-slate-700 text-white text-[11px] cursor-pointer">⬆ Upload Paddock–Block LC (Admin)<input type="file" accept=".xlsx" class="hidden" onchange="uploadPaddock(this)" /></label>
-
-          <div id="rptKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div class="panel rounded-xl p-3 lg:col-span-2"><div class="text-xs font-bold text-white mb-2">Masuk vs keluar per bulan</div><div class="h-56"><canvas id="chartRpt"></canvas></div></div>
-            <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Per material</div><div class="overflow-x-auto"><table id="rptByMat" class="w-full tbl text-left"></table></div></div>
-          </div>
-
-          <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Stock Balance per Tangki (semua material)</div><div id="rptBalHint" class="text-[11px] text-slate-400"></div><div class="overflow-x-auto"><table id="rptBalance" class="w-full tbl text-left"></table></div></div>
-
-          <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Ringkasan bulanan</div><div class="overflow-x-auto"><table id="rptMonthly" class="w-full tbl text-left"></table></div></div>
-          <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Matriks per tangki per bulan (liter)</div><div class="overflow-x-auto"><table id="rptMatrix" class="w-full tbl text-left"></table></div></div>
-          <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Rekonsiliasi stok bulanan (Stock Report vs transaksi)</div><div id="rptRekonHint" class="text-[11px] text-slate-400"></div><div class="overflow-x-auto"><table id="rptRekon" class="w-full tbl text-left"></table></div></div>
-          <div class="panel rounded-xl p-3 space-y-2"><div class="text-xs font-bold text-white">Stok akhir bulan per tangki (dari Stock Report)</div><div class="overflow-x-auto"><table id="rptStockMatrix" class="w-full tbl text-left"></table></div></div>
-          <div class="panel rounded-xl p-3 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs font-bold text-white">Detail transaksi</div><div id="rptDetailInfo" class="text-[11px] text-slate-400"></div></div>
-            <div class="overflow-x-auto max-h-96"><table class="w-full tbl text-left"><thead><tr><th>Tanggal</th><th>Jam</th><th>Ref</th><th>Tangki</th><th>Material</th><th>Unit / Sumber</th><th class="text-right">HM/KM</th><th class="text-right">Masuk</th><th class="text-right">Keluar</th><th>Yonyou / MT</th><th>No. GI</th><th>Fuelman</th></tr></thead><tbody id="rptDetail"></tbody></table></div>
-          </div>
         </section>
 
         <!-- SECTION 7: DASHBOARD & HISTORI -->
@@ -908,6 +910,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function isAdminAcc() { const a = getActiveAccount(); return !!a && a.role === 'ADMIN'; }
     function isViewer() { const a = getActiveAccount(); return !!a && a.role === 'MANAJEMEN'; }
     function moduleAllowed(key) {
+      if (key === 'detail') key = 'report'; // akses sama dengan Report Transaksi
       const acc = getActiveAccount();
       if (!acc) return false;
       if (acc.role === 'ADMIN' || acc.role === 'MANAJEMEN') return true; // Manajemen: lihat semua menu
@@ -921,6 +924,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('tab-' + tab).classList.remove('hidden');
       if (tab === 'dashboard') renderDashboard();
       if (tab === 'report') renderReport();
+      if (tab === 'detail') renderDetail();
       if (tab === 'dispatch') renderWhRequests();
     }
     function applyModuleAccess() {
@@ -2181,7 +2185,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     function renderMeter() {
       const g = id => document.getElementById(id).value, n = v => v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
-      const rows = meterAnalysis(state.transactions.filter(t => t.date >= g('rptFrom') && t.date <= g('rptTo')));
+      const rows = meterAnalysis(state.transactions.filter(t => t.date >= g('dtlFrom') && t.date <= g('dtlTo')));
       document.getElementById('dMeter').innerHTML = rows.slice(0, 200).map(r => `<tr><td class="font-mono text-sky-300">${esc(r.unit)}</td><td>${esc(r.cat || '-')}</td><td class="text-right font-mono">${n(r.dist)}</td><td class="text-right font-mono">${n(r.liters)}</td><td class="text-right font-mono">${n(r.ratio)}</td><td class="text-right font-mono">${r.std ? `${n(r.std[0])} – ${n(r.std[1])}` : '-'}</td><td class="${r.status === 'BOROS' ? 'text-rose-300 font-bold' : r.status === 'Normal' ? 'text-emerald-300' : 'text-amber-300'}">${r.status}</td></tr>`).join('') || '<tr><td colspan="7">Belum cukup data meter di periode ini</td></tr>';
     }
 
@@ -2750,9 +2754,22 @@ function renderMaster() {
       return Object.entries(acc).map(([id, e]) => ({ id, open: e.open, in: e.in, out: e.out, end: e.open + e.in - e.out }))
         .filter(r => r.open || r.in || r.out).sort(srt);
     }
+    function renderDetail() {
+      const tab = document.getElementById('tab-detail'); if (!tab || tab.classList.contains('hidden')) return;
+      const today = getTodayISO(), y = today.slice(0, 4);
+      const eFrom = document.getElementById('dtlFrom'), eTo = document.getElementById('dtlTo');
+      if (!eFrom.value) eFrom.value = CLOUD ? today.slice(0, 7) + '-01' : y + '-01-01';
+      if (!eTo.value) eTo.value = CLOUD ? today : y + '-12-31';
+      if (eFrom.value > eTo.value) { const x = eFrom.value; eFrom.value = eTo.value; eTo.value = x; }
+      if (eTo.value.slice(0, 4) !== eFrom.value.slice(0, 4)) { eTo.value = eFrom.value.slice(0, 4) + '-12-31'; showToast('Rentang tanggal dibatasi dalam satu tahun', 'info'); }
+      const mats = [...new Set([...MATERIALS, ...state.transactions.map(txMat)].filter(Boolean))];
+      fillSelect('dtlMat', [['ALL', 'Semua material'], ...mats.map(m => [m, m])], 'ALL');
+      ensureTxRange(eFrom.value.slice(0, 7), eTo.value.slice(0, 7));
+      deptLoad(); renderMeter(); renderVs();
+    }
     function renderReport() {
+      renderDetail();
       const tab = document.getElementById('tab-report'); if (!tab || tab.classList.contains('hidden')) return;
-      deptLoad();
       const today = getTodayISO(), nowY = today.slice(0, 4);
       const eFrom = document.getElementById('rptFrom'), eTo = document.getElementById('rptTo');
       if (!eFrom.value) eFrom.value = CLOUD ? today.slice(0, 7) + '-01' : nowY + '-01-01';
@@ -2764,51 +2781,21 @@ function renderMaster() {
       const mats = [...new Set([...MATERIALS, ...state.transactions.map(txMat), ...state.stockReports.map(r => r.material)].filter(Boolean))];
       fillSelect('rptMat', [['ALL', 'Semua material'], ...mats.map(m => [m, m])], 'ALL');
       fillSelect('rptType', [['ALL', 'Masuk & keluar'], ['IN', 'Hanya masuk (IN)'], ['OUT', 'Hanya keluar (OUT)']], 'ALL');
-      fillSelect('rptMetric', [['out', 'Matriks: keluar (L)'], ['in', 'Matriks: masuk (L)']], 'out');
       const c = rptCompute(), { f } = c;
       ensureTxRange(f.from.slice(0, 7), f.to.slice(0, 7));
-      {
-        const rows = rptBalance(f), th2 = (h, r) => `<th class="${r ? 'text-right' : ''}">${h}</th>`, sum = k => rows.reduce((a, r) => a + r[k], 0);
-        const nm = id => ((state.tanks.find(x => x.id === id) || {}).name || '');
-        document.getElementById('rptBalance').innerHTML = `<thead><tr>${th2('Tangki')}${th2('Nama')}${th2('Stock awal (L)', 1)}${th2('In (L)', 1)}${th2('Out (L)', 1)}${th2('Ending balance (L)', 1)}</tr></thead><tbody>${rows.map(r => `<tr><td class="font-semibold text-white">${esc(r.id)}</td><td class="text-slate-400">${esc(nm(r.id))}</td><td class="text-right font-mono">${fmtL(r.open)}</td><td class="text-right font-mono text-emerald-400">${fmtL(r.in)}</td><td class="text-right font-mono text-amber-300">${fmtL(r.out)}</td><td class="text-right font-mono font-bold ${r.end < 0 ? 'text-rose-400' : 'text-sky-300'}">${fmtL(r.end)}</td></tr>`).join('') || '<tr><td colspan="6" class="text-center text-slate-500 py-3">Belum ada data pada rentang ini</td></tr>'}${rows.length ? `<tr class="font-bold bg-slate-900"><td>Total</td><td></td><td class="text-right font-mono">${fmtL(sum('open'))}</td><td class="text-right font-mono text-emerald-400">${fmtL(sum('in'))}</td><td class="text-right font-mono text-amber-300">${fmtL(sum('out'))}</td><td class="text-right font-mono text-sky-300">${fmtL(sum('end'))}</td></tr>` : ''}</tbody>`;
-        document.getElementById('rptBalHint').textContent = 'Ending balance = stock awal + in − out pada rentang tanggal. Baris "stock awal" dihitung sebagai stock awal, bukan in. Transfer ke FT dihitung sebagai out. Filter material tidak berlaku di tabel ini.';
-      }
       const totIn = c.base.reduce((a, t) => a + (Number(t.litersIn) || 0), 0), totOut = c.base.reduce((a, t) => a + (Number(t.litersOut) || 0), 0);
       const kpi = (t, v, cls) => `<div class="glass-card rounded-xl p-3"><div class="text-[11px] text-slate-400">${t}</div><div class="text-lg font-extrabold ${cls}">${v}</div></div>`;
       document.getElementById('rptKpi').innerHTML = kpi('Total masuk', fmtL(totIn) + ' L', 'text-emerald-400') + kpi('Total keluar', fmtL(totOut) + ' L', 'text-amber-300') + kpi('Selisih (masuk − keluar)', fmtL(totIn - totOut) + ' L', 'text-sky-300') + kpi('Jumlah transaksi', c.base.length.toLocaleString('id-ID'), 'text-white');
       const th = (h, r) => `<th class="${r ? 'text-right' : ''}">${h}</th>`, td = (v, cls) => `<td class="${cls || ''}">${v}</td>`;
-      document.getElementById('rptMonthly').innerHTML = `<thead><tr>${th('Bulan')}${th('Transaksi', 1)}${th('Masuk (L)', 1)}${th('Keluar (L)', 1)}${th('Selisih (L)', 1)}</tr></thead><tbody>${c.months.map(m => `<tr>${td(MONTHS[m.i] + ' ' + f.year)}${td(m.tx, 'text-right font-mono')}${td(fmtL(m.in), 'text-right font-mono text-emerald-400')}${td(fmtL(m.out), 'text-right font-mono text-amber-300')}${td(fmtL(m.in - m.out), 'text-right font-mono')}</tr>`).join('')}<tr class="font-bold bg-slate-900">${td('Total')}${td(c.base.length, 'text-right font-mono')}${td(fmtL(totIn), 'text-right font-mono text-emerald-400')}${td(fmtL(totOut), 'text-right font-mono text-amber-300')}${td(fmtL(totIn - totOut), 'text-right font-mono')}</tr></tbody>`;
-      document.getElementById('rptByMat').innerHTML = `<thead><tr>${th('Material')}${th('Transaksi', 1)}${th('Masuk (L)', 1)}${th('Keluar (L)', 1)}</tr></thead><tbody>${Object.entries(c.byMat).sort().map(([m, v]) => `<tr>${td(esc(m), 'font-semibold text-white')}${td(v.tx, 'text-right font-mono')}${td(fmtL(v.in), 'text-right font-mono text-emerald-400')}${td(fmtL(v.out), 'text-right font-mono text-amber-300')}</tr>`).join('') || '<tr><td colspan="4" class="text-center text-slate-500 py-3">Belum ada data</td></tr>'}</tbody>`;
-      const key = f.metric === 'in' ? 'in' : 'out', cols = c.months.map(m => m.i);
-      document.getElementById('rptMatrix').innerHTML = `<thead><tr>${th('Tangki')}${cols.map(i => th(MONTHS[i], 1)).join('')}${th('Total', 1)}</tr></thead><tbody>${Object.entries(c.byTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => { const tot = cols.reduce((a, i) => a + v[key][i], 0); return `<tr>${td(esc(tk), 'font-mono text-sky-300')}${cols.map(i => td(v[key][i] ? fmtL(v[key][i]) : '-', 'text-right font-mono')).join('')}${td(fmtL(tot), 'text-right font-mono font-bold text-white')}</tr>`; }).join('') || `<tr><td colspan="${cols.length + 2}" class="text-center text-slate-500 py-3">Belum ada data</td></tr>`}</tbody>`;
-      const hasSr = Object.keys(c.sr).length > 0, dash = v => v == null ? '-' : fmtL(v);
-      document.getElementById('rptRekon').innerHTML = `<thead><tr>${th('Bulan')}${th('Stok awal (Stock Report)', 1)}${th('Masuk (Transaksi)', 1)}${th('Keluar (Transaksi)', 1)}${th('Stok akhir hitung', 1)}${th('Stok akhir (Stock Report)', 1)}${th('Selisih', 1)}</tr></thead><tbody>${c.rekon.map(m => `<tr>${td(MONTHS[m.i] + ' ' + f.year)}${td(dash(m.awal), 'text-right font-mono')}${td(fmtL(m.in), 'text-right font-mono text-emerald-400')}${td(fmtL(m.out), 'text-right font-mono text-amber-300')}${td(dash(m.calc), 'text-right font-mono')}${td(dash(m.akhir), 'text-right font-mono')}${td(m.diff == null ? '-' : fmtL(m.diff), 'text-right font-mono ' + (m.diff == null ? '' : Math.abs(m.diff) > 1 ? 'text-rose-400 font-bold' : 'text-emerald-400'))}</tr>`).join('')}</tbody>`;
-      document.getElementById('rptRekonHint').textContent = hasSr ? 'Selisih = stok akhir Stock Report − (stok awal + masuk − keluar). Merah = selisih lebih dari 1 L.' : 'Belum ada data Stock Report untuk filter ini. Upload Stock Report (template di atas) agar kolom stok terisi.';
-      document.getElementById('rptStockMatrix').innerHTML = `<thead><tr>${th('Tangki')}${cols.map(i => th(MONTHS[i], 1)).join('')}</tr></thead><tbody>${Object.entries(c.srTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => `<tr>${td(esc(tk), 'font-mono text-sky-300')}${cols.map(i => td(v[i] == null ? '-' : fmtL(v[i]), 'text-right font-mono')).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="text-center text-slate-500 py-3">Belum ada data Stock Report</td></tr>`}</tbody>`;
       const LIM = 300, rows = c.detail.slice(-LIM).reverse();
       document.getElementById('rptDetailInfo').textContent = `${c.detail.length.toLocaleString('id-ID')} transaksi sesuai filter${c.detail.length > LIM ? `, ditampilkan ${LIM} terbaru. Download Excel untuk semuanya.` : '.'}`;
-      setTimeout(renderMeter, 0); setTimeout(renderVs, 0);
       document.getElementById('rptDetail').innerHTML = rows.map(t => `<tr>${td(esc(t.date))}${td(esc(timeOf(t) || '-'))}${td(esc(t.tx_ref), 'font-mono text-[10px]')}${td(esc(t.tankId), 'font-mono text-sky-300')}${td(esc(txMat(t)))}${td(esc(t.unit || '-'), 'font-mono')}${td(esc(t.hmKm || '-'), 'text-right font-mono')}${td(Number(t.litersIn) > 0 ? fmtL(t.litersIn) : '-', 'text-right font-mono text-emerald-400')}${td(Number(t.litersOut) > 0 ? fmtL(t.litersOut) : '-', 'text-right font-mono text-amber-300')}${td(esc(t.yonyouDoc || '-'))}${td(esc(t.giNo || '-'))}${td(esc(t.fuelman || '-'))}${isAdminAcc() ? `<td><button onclick="deleteTx('${esc(t.tx_ref)}')" class="px-2 py-0.5 rounded bg-rose-800 text-white text-[10px]">Hapus</button></td>` : ''}</tr>`).join('') || '<tr><td colspan="12" class="text-center text-slate-500 py-4">Tidak ada transaksi pada filter ini</td></tr>';
-      const cv = document.getElementById('chartRpt');
-      if (cv && window.Chart) {
-        if (chartRptInstance) chartRptInstance.destroy();
-        chartRptInstance = new Chart(cv.getContext('2d'), { type: 'bar', data: { labels: c.months.map(m => MONTHS[m.i]), datasets: [{ label: 'Masuk (L)', data: c.months.map(m => m.in), backgroundColor: '#10b981', borderRadius: 4 }, { label: 'Keluar (L)', data: c.months.map(m => m.out), backgroundColor: '#f59e0b', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1' } } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }, y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } } } } });
-      }
     }
     const txRow = t => [t.date, timeOf(t), t.tx_ref, t.tankId, txMat(t), Number(t.litersIn) > 0 ? 'MASUK' : 'KELUAR', t.unit || '', t.zone || '', t.blockLc || '', t.hmKm || '', Number(t.litersIn) || 0, Number(t.litersOut) || 0, t.yonyouDoc || '', t.giNo || '', t.fuelman || '', t.shift || '', t.note || ''];
     const TX_HEAD = ['Tanggal', 'Jam', 'Ref Transaksi', 'Tangki', 'Material', 'Tipe', 'Unit / Sumber', 'Zona', 'Block/LC', 'HM/KM', 'Liter Masuk', 'Liter Keluar', 'No. Yonyou / MT', 'No. GI', 'Fuelman', 'Shift', 'Catatan'];
     function sheetOf(head, rows, widths) { const ws = XLSX.utils.aoa_to_sheet([head, ...rows]); ws['!cols'] = (widths || head.map(h => Math.max(11, String(h).length + 2))).map(w => ({ wch: w })); ws['!freeze'] = { xSplit: 0, ySplit: 1 }; return ws; }
     function exportReportExcel() {
       const c = rptCompute(), { f } = c, wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, sheetOf(['Bulan', 'Jumlah Transaksi', 'Masuk (L)', 'Keluar (L)', 'Selisih (L)'], c.months.map(m => [MONTHS[m.i] + ' ' + f.year, m.tx, m.in, m.out, Number((m.in - m.out).toFixed(2))])), 'Ringkasan_Bulanan');
-      XLSX.utils.book_append_sheet(wb, sheetOf(['Material', 'Jumlah Transaksi', 'Masuk (L)', 'Keluar (L)'], Object.entries(c.byMat).sort().map(([m, v]) => [m, v.tx, v.in, v.out])), 'Per_Material');
-      ['out', 'in'].forEach(k => {
-        const cols = c.months.map(m => m.i);
-        XLSX.utils.book_append_sheet(wb, sheetOf(['Tangki', ...cols.map(i => MONTHS[i]), 'Total'], Object.entries(c.byTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => [tk, ...cols.map(i => v[k][i]), cols.reduce((a, i) => a + v[k][i], 0)])), k === 'out' ? 'Keluar_per_Tangki' : 'Masuk_per_Tangki');
-      });
-      XLSX.utils.book_append_sheet(wb, sheetOf(['Bulan', 'Stok Awal (Stock Report)', 'Masuk (Transaksi)', 'Keluar (Transaksi)', 'Stok Akhir Hitung', 'Stok Akhir (Stock Report)', 'Selisih'], c.rekon.map(m => [MONTHS[m.i] + ' ' + f.year, m.awal, m.in, m.out, m.calc, m.akhir, m.diff])), 'Rekonsiliasi_Stok');
-      XLSX.utils.book_append_sheet(wb, sheetOf(['Tangki', ...c.months.map(m => MONTHS[m.i])], Object.entries(c.srTank).sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true })).map(([tk, v]) => [tk, ...c.months.map(m => v[m.i])])), 'Stok_Akhir_Bulanan');
-      XLSX.utils.book_append_sheet(wb, sheetOf(['Tangki', 'Nama', 'Stock Awal (L)', 'In (L)', 'Out (L)', 'Ending Balance (L)'], rptBalance(f).map(r => [r.id, (state.tanks.find(x => x.id === r.id) || {}).name || '', Number(r.open.toFixed(2)), Number(r.in.toFixed(2)), Number(r.out.toFixed(2)), Number(r.end.toFixed(2))])), 'Stock_Balance');
       XLSX.utils.book_append_sheet(wb, sheetOf(TX_HEAD, c.detail.map(txRow)), 'Detail_Transaksi');
       XLSX.writeFile(wb, `report_transaksi_${f.from}_sd_${f.to}.xlsx`);
       showToast(`Excel report: ${c.detail.length} transaksi`, 'success');
@@ -3435,9 +3422,9 @@ function renderAll() {
       } catch (e) { if (seq === dashSeq) { dashKey = ''; top.innerHTML = '<tr><td colspan="4">Gagal memuat</td></tr>'; cloudError(e); } }
     }
     function deptLoad() {
-      const g = id => document.getElementById(id).value, mat = g('rptMat');
+      const g = id => document.getElementById(id).value, mat = g('dtlMat');
       const dep = {};
-      state.transactions.filter(t => Number(t.litersOut) > 0 && t.date >= g('rptFrom') && t.date <= g('rptTo') && (mat === 'ALL' || txMat(t) === mat)).forEach(t => {
+      state.transactions.filter(t => Number(t.litersOut) > 0 && t.date >= g('dtlFrom') && t.date <= g('dtlTo') && (mat === 'ALL' || txMat(t) === mat)).forEach(t => {
         const k = (t.divisi || (state.requests.find(r => r.id === t.reqId) || {}).division || '(kosong)') + '|' + (t.pt || 'GPA');
         dep[k] = (dep[k] || 0) + Number(t.litersOut);
       });
@@ -3446,7 +3433,7 @@ function renderAll() {
     function renderVs() {
       const g = id => document.getElementById(id).value, n = v => Math.round(v).toLocaleString('id-ID');
       let req = 0, app = 0, real = 0;
-      const rows = state.requests.filter(r => r.date >= g('rptFrom') && r.date <= g('rptTo')).flatMap(r => (r.lines || []).map(l => {
+      const rows = state.requests.filter(r => r.date >= g('dtlFrom') && r.date <= g('dtlTo')).flatMap(r => (r.lines || []).map(l => {
         const a = { r, l, d: Number(l.liters) || 0, a: ['REJECTED', 'PENDING'].includes(r.status) ? 0 : Number(l.approvedLiters) || 0, f: Number(l.filledLiters) || 0 };
         req += a.d; app += a.a; real += a.f; return a;
       }));
