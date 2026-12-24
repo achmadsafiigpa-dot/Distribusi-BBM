@@ -580,8 +580,8 @@
             <div id="fpKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div></div>
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
             <div class="panel rounded-xl p-3 lg:col-span-3"><div class="flex flex-wrap justify-between items-center gap-2 mb-2"><div class="text-xs font-bold text-white">Stock per SLOC primer (KL, saat ini) <span id="fpTankSum" class="font-normal text-slate-400"></span></div><select id="slocMat" onchange="yearDraw()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px]"></select></div>
-              <div id="fpTank" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-1.5"></div></div>
-            <div class="panel rounded-xl p-3 lg:col-span-3"><div class="text-xs font-bold text-white mb-2">Konsumsi per bulan (KL)</div><div class="h-52"><canvas id="fpMonth"></canvas></div></div>
+              <div id="fpTank" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 xl:grid-cols-11 gap-1"></div></div>
+            <div class="panel rounded-xl p-3 lg:col-span-3"><div class="text-xs font-bold text-white mb-2">Konsumsi per bulan (KL)</div><div class="h-36"><canvas id="fpMonth"></canvas></div></div>
           </div>
           <div class="panel rounded-xl p-3 text-[11px]">
             <div class="text-xs font-bold text-white mb-2">Analisa devisi (KL) · bulan dan tahun berjalan</div>
@@ -3457,9 +3457,12 @@ function renderAll() {
       const byMat = rows => Object.entries(rows.reduce((o, x) => { o[x.material] = (o[x.material] || 0) + Number(x.qty); return o; }, {})).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
       const tag = ([m, v]) => `<span class="px-1.5 py-0.5 rounded bg-slate-800">${esc(m)} <b>${kl(v)}</b></span>`;
       const other = byMat(fpData.stock.filter(x => !ok(x.material)));
-      const matSplit = `<div class="flex flex-wrap gap-1 mt-1">${byMat(stock).map(tag).join('')}</div>` + (other.length ? `<div class="flex flex-wrap items-center gap-1 mt-1 text-slate-500">Di luar total: ${other.map(tag).join('')}</div>` : '');
-      document.getElementById('fpKpi').innerHTML = [['Total stock', kl(total) + ' KL', `Bisa dipakai ${kl(usable)} KL`], [`Konsumsi ${names[fpSel - 1]}`, kl(use) + ' KL', ''], ['Rata-rata', kl(rate) + ' KL/hari', `${days} hari`], ['Stock coverage', rate ? (total / rate).toFixed(1) + ' hari' : '-', rate ? `Tanpa death stock: ${(usable / rate).toFixed(1)} hari` : '']]
-        .map(([t, v, n]) => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800"><div class="text-slate-400">${t}</div><div class="text-xl font-bold text-white">${v}</div><div class="text-slate-500">${n}</div>${t === 'Total stock' ? matSplit : ''}</div>`).join('');
+      const matSplit = `<div class="flex flex-col items-end gap-1"><div class="flex flex-wrap justify-end gap-1">${byMat(stock).map(tag).join('')}</div>` + (other.length ? `<div class="flex flex-wrap justify-end items-center gap-1 text-slate-500">Di luar total: ${other.map(tag).join('')}</div>` : '') + '</div>';
+      const prev = fpSel > 1 ? months[fpSel - 2] : 0, prevRate = prev / new Date(year, fpSel - 1, 0).getDate();
+      const diff = (now, before, note) => { if (!before) return ''; const p = (now - before) / before * 100; return `<span class="font-semibold ${p > 0 ? 'text-rose-300' : 'text-emerald-400'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%</span> vs ${names[fpSel - 2]}${note}`; };
+      const running = fpSel === Number(today.slice(5, 7)) && days < new Date(year, fpSel, 0).getDate();
+      document.getElementById('fpKpi').innerHTML = [['Total stock', kl(total) + ' KL', `Bisa dipakai ${kl(usable)} KL`], [`Konsumsi ${names[fpSel - 1]}`, kl(use) + ' KL', diff(use, prev, running ? ' (sebulan penuh)' : '')], ['Rata-rata', kl(rate) + ' KL/hari', `${days} hari<br>${diff(rate, prevRate, '')}`], ['Stock coverage', rate ? (total / rate).toFixed(1) + ' hari' : '-', rate ? `Tanpa death stock: ${(usable / rate).toFixed(1)} hari` : '']]
+        .map(([t, v, n]) => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex justify-between gap-2"><div><div class="text-slate-400">${t}</div><div class="text-xl font-bold text-white">${v}</div><div class="text-slate-500">${n}</div></div>${t === 'Total stock' ? matSplit : ''}</div>`).join('');
       fillSelect('slocMat', [['', 'Ikuti filter atas'], ...[...new Set(fpData.stock.map(x => x.material))].filter(Boolean).sort().map(m => [m, m])], '');
       const sm = document.getElementById('slocMat').value;
       const per = {}, mats = {};
@@ -3478,10 +3481,10 @@ function renderAll() {
         const v = per[t] || 0, c = cap(t), p = c ? v / c * 100 : null;
         const col = p === null ? '#94a3b8' : p > 100 ? '#7c3aed' : p < 20 ? '#dc2626' : p < 40 ? '#d97706' : '#059669';
         const detail = Object.entries(mats[t] || {}).map(([m, q], _, a) => a.length > 1 ? `${esc(m)} ${kl(q)}` : esc(m)).join(' · ');
-        return `<div class="rounded-lg border border-slate-800 bg-white p-2"><div class="flex justify-between gap-1"><b class="font-mono">${esc(t)}</b><b style="color:${col}">${p === null ? '-' : Math.round(p) + '%'}</b></div><div class="h-1.5 my-1 rounded-full bg-slate-800 overflow-hidden"><div style="height:100%;width:${p === null ? 0 : Math.min(p, 100)}%;background:${col}"></div></div><div class="text-slate-400"><span class="font-mono text-white">${kl(v)}</span> / ${c ? kl(c) : 'belum diisi'}</div><div class="font-semibold text-sky-300">${detail || '-'}</div></div>`;
+        return `<div class="rounded-md border border-slate-800 bg-white px-1.5 py-1 leading-tight"><div class="flex justify-between gap-1"><b class="font-mono">${esc(t)}</b><b style="color:${col}">${p === null ? '-' : Math.round(p) + '%'}</b></div><div class="h-1 my-0.5 rounded-full bg-slate-800 overflow-hidden"><div style="height:100%;width:${p === null ? 0 : Math.min(p, 100)}%;background:${col}"></div></div><div class="text-slate-400"><span class="font-mono text-white">${kl(v)}</span> / ${c ? kl(c) : 'belum diisi'}</div>${Object.keys(mats[t] || {}).length > 1 ? `<div class="text-sky-300">${detail}</div>` : ''}</div>`;
       };
       document.getElementById('fpTank').innerHTML = Object.keys(groups).sort((a, b) => (a === 'Kosong') - (b === 'Kosong') || a.localeCompare(b)).map(g =>
-        `<div class="col-span-full mt-1 font-bold text-white">${esc(g)} <span class="font-normal text-slate-400">· ${groups[g].length} tangki · ${kl(groups[g].reduce((a, t) => a + (per[t] || 0), 0))} KL</span></div>` + groups[g].map(card).join('')).join('') || '<div class="col-span-full text-slate-500">Tidak ada stock</div>';
+        `<div class="col-span-full font-bold text-white">${esc(g)} <span class="font-normal text-slate-400">· ${groups[g].length} tangki · ${kl(groups[g].reduce((a, t) => a + (per[t] || 0), 0))} KL</span></div>` + groups[g].map(card).join('')).join('') || '<div class="col-span-full text-slate-500">Tidak ada stock</div>';
       const capStock = tanks.reduce((a, t) => a + (cap(t) ? per[t] || 0 : 0), 0);
       document.getElementById('fpTankSum').textContent = capAll ? `· terisi ${Math.round(capStock / capAll * 100)}% dari ${kl(capAll)} KL` : '';
       dChart('fpMonth', 'bar', names, months.map(v => v / 1000), '#0e7490');
