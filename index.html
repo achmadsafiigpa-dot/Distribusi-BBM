@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fuel Management System (FMS) Terpadu — Distribusi BBM & Fuel Report GPA</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛽</text></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -17,7 +18,7 @@
         extend: {
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
-            slate: { 950: '#090d16' },
+            slate: {50:'#020617',100:'#0f172a',200:'#1e293b',300:'#334155',400:'#475569',500:'#64748b',600:'#94a3b8',700:'#cbd5e1',800:'#e2e8f0',900:'#f8fafc',950:'#f1f5f9'},
             brand: { 500: '#0ea5e9', 600: '#0284c7' }
           }
         }
@@ -42,6 +43,37 @@
       filter: invert(1) brightness(1.5);
       cursor: pointer;
     }
+
+    /* ===== Tema putih ===== */
+    *{color-scheme:light!important}
+    body{background:#f1f5f9!important;color:#1e293b!important}
+    .panel,.glass-card{background:#fff;border-color:#e2e8f0}
+    ::-webkit-scrollbar-track{background:#f1f5f9}::-webkit-scrollbar-thumb{background:#cbd5e1}
+    .tbl th{color:#475569;border-color:#e2e8f0}.tbl td{border-color:#e2e8f0}
+    input[type="date"]::-webkit-calendar-picker-indicator,input[type="time"]::-webkit-calendar-picker-indicator{filter:none}
+    .text-white{color:#0f172a!important}
+    .nav-active,.nav-active *,:is([class*="bg-sky-"],[class*="bg-emerald-"],[class*="bg-rose-"],[class*="bg-indigo-"],[class*="bg-amber-"],[class*="bg-violet-"],[class*="bg-purple-"],[class*="bg-teal-"],[class*="bg-blue-"]).text-white{color:#fff!important}
+    .text-sky-100,.text-sky-200,.text-sky-300,.text-sky-400{color:#0369a1!important}
+    .text-emerald-100,.text-emerald-200,.text-emerald-300,.text-emerald-400{color:#047857!important}
+    .bg-emerald-950{background-color:#04785714!important}
+    .bg-emerald-950.text-white{color:#0f172a!important}
+    .bg-emerald-950\/60{background-color:#04785714!important}
+    .bg-emerald-950\/60.text-white{color:#0f172a!important}
+    .text-amber-100,.text-amber-200,.text-amber-300{color:#b45309!important}
+    .bg-amber-950{background-color:#b4530914!important}
+    .bg-amber-950.text-white{color:#0f172a!important}
+    .bg-amber-950\/60{background-color:#b4530914!important}
+    .bg-amber-950\/60.text-white{color:#0f172a!important}
+    .text-rose-100,.text-rose-200,.text-rose-300,.text-rose-400{color:#be123c!important}
+    .bg-rose-900{background-color:#be123c14!important}
+    .bg-rose-900.text-white{color:#0f172a!important}
+    .bg-rose-950{background-color:#be123c14!important}
+    .bg-rose-950.text-white{color:#0f172a!important}
+    .bg-rose-950\/60{background-color:#be123c14!important}
+    .bg-rose-950\/60.text-white{color:#0f172a!important}
+    .bg-rose-950\/80{background-color:#be123c14!important}
+    .bg-rose-950\/80.text-white{color:#0f172a!important}
+    .text-indigo-300{color:#4338ca!important}
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased text-xs">
@@ -547,8 +579,9 @@
             <div id="fpMonths" class="grid grid-cols-6 lg:grid-cols-12 gap-1"></div>
             <div id="fpKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div></div>
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
-            <div class="panel rounded-xl p-3"><div class="flex justify-between items-center gap-2 mb-2"><div class="text-xs font-bold text-white">Stock per SLOC primer (KL, saat ini)</div><select id="slocMat" onchange="yearDraw()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px]"></select></div><table class="w-full tbl text-left"><thead><tr><th>Storage</th><th class="text-right">Kapasitas</th><th class="text-right">Stock</th></tr></thead><tbody id="fpTank"></tbody></table></div>
-            <div class="panel rounded-xl p-3 lg:col-span-2"><div class="text-xs font-bold text-white mb-2">Konsumsi per bulan (KL)</div><div class="h-56"><canvas id="fpMonth"></canvas></div></div>
+            <div class="panel rounded-xl p-3 lg:col-span-3"><div class="flex flex-wrap justify-between items-center gap-2 mb-2"><div class="text-xs font-bold text-white">Stock per SLOC primer (KL, saat ini) <span id="fpTankSum" class="font-normal text-slate-400"></span></div><select id="slocMat" onchange="yearDraw()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px]"></select></div>
+              <div id="fpTank" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-1.5"></div></div>
+            <div class="panel rounded-xl p-3 lg:col-span-3"><div class="text-xs font-bold text-white mb-2">Konsumsi per bulan (KL)</div><div class="h-52"><canvas id="fpMonth"></canvas></div></div>
           </div>
           <div class="panel rounded-xl p-3 text-[11px]">
             <div class="text-xs font-bold text-white mb-2">Analisa devisi (KL) · bulan dan tahun berjalan</div>
@@ -3337,7 +3370,17 @@ function renderAll() {
     let dashSeq = 0, dashKey = '', dashRef = null, dashStock = [], dashMat = ''; const dCharts = {};
     function dChart(id, type, labels, data, colors) {
       if (dCharts[id]) dCharts[id].destroy();
-      dCharts[id] = new Chart(document.getElementById(id), { type, data: { labels, datasets: [{ label: 'Liter', data, backgroundColor: colors }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+      dCharts[id] = new Chart(document.getElementById(id), { type, data: { labels, datasets: [{ label: 'Liter', data, backgroundColor: colors }] }, options: { maintainAspectRatio: false, layout: { padding: { top: 16 } }, plugins: { legend: { display: false } } } });
+    }
+    if (window.Chart) {
+      Chart.defaults.color = '#475569'; Chart.defaults.borderColor = '#e2e8f0';
+      Chart.register({ id: 'barValue', afterDatasetsDraw(ch) {
+        if (ch.canvas.id !== 'fpMonth') return;
+        const g = ch.ctx; g.save(); g.fillStyle = '#0f172a'; g.textAlign = 'center';
+        g.font = `600 ${ch.width < 500 ? 8 : 11}px Inter, sans-serif`;
+        ch.getDatasetMeta(0).data.forEach((bar, i) => { const v = ch.data.datasets[0].data[i]; if (v) g.fillText(Math.round(v).toLocaleString('id-ID'), bar.x, bar.y - 4); });
+        g.restore();
+      } });
     }
     const dFmt = v => Math.round(v).toLocaleString('id-ID');
     const dSum = (rows, k) => rows.reduce((o, x) => { o[k(x)] = (o[k(x)] || 0) + Number(x.qty); return o; }, {});
@@ -3411,15 +3454,25 @@ function renderAll() {
       const use = months[fpSel - 1], rate = use / days, usable = Math.max(total - dead, 0);
       document.getElementById('fpInfo').textContent = `Update ${today}`;
       document.getElementById('fpMonths').innerHTML = names.map((n, i) => `<button onclick="fpSel=${i + 1};yearDraw()" class="py-1 rounded border ${fpSel === i + 1 ? 'bg-emerald-600 text-white border-emerald-400' : 'border-slate-700'}">${n}</button>`).join('');
+      const byMat = rows => Object.entries(rows.reduce((o, x) => { o[x.material] = (o[x.material] || 0) + Number(x.qty); return o; }, {})).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+      const tag = ([m, v]) => `<span class="px-1.5 py-0.5 rounded bg-slate-800">${esc(m)} <b>${kl(v)}</b></span>`;
+      const other = byMat(fpData.stock.filter(x => !ok(x.material)));
+      const matSplit = `<div class="flex flex-wrap gap-1 mt-1">${byMat(stock).map(tag).join('')}</div>` + (other.length ? `<div class="flex flex-wrap items-center gap-1 mt-1 text-slate-500">Di luar total: ${other.map(tag).join('')}</div>` : '');
       document.getElementById('fpKpi').innerHTML = [['Total stock', kl(total) + ' KL', `Bisa dipakai ${kl(usable)} KL`], [`Konsumsi ${names[fpSel - 1]}`, kl(use) + ' KL', ''], ['Rata-rata', kl(rate) + ' KL/hari', `${days} hari`], ['Stock coverage', rate ? (total / rate).toFixed(1) + ' hari' : '-', rate ? `Tanpa death stock: ${(usable / rate).toFixed(1)} hari` : '']]
-        .map(([t, v, n]) => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800"><div class="text-slate-400">${t}</div><div class="text-xl font-bold text-white">${v}</div><div class="text-slate-500">${n}</div></div>`).join('');
+        .map(([t, v, n]) => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800"><div class="text-slate-400">${t}</div><div class="text-xl font-bold text-white">${v}</div><div class="text-slate-500">${n}</div>${t === 'Total stock' ? matSplit : ''}</div>`).join('');
       const per = {}; stock.forEach(x => per[x.tank] = (per[x.tank] || 0) + Number(x.qty));
       fillSelect('slocMat', [['', 'Ikuti filter atas'], ...[...new Set(fpData.stock.map(x => x.material))].filter(Boolean).sort().map(m => [m, m])], '');
       const sm = document.getElementById('slocMat').value;
       if (sm) { Object.keys(per).forEach(k => delete per[k]); fpData.stock.filter(x => x.material === sm).forEach(x => per[x.tank] = (per[x.tank] || 0) + Number(x.qty)); }
       const tanks = state.tanks.filter(isPrimer).map(t => t.id).sort(), cap = id => Number((state.tanks.find(t => t.id === id) || {}).capacity) || 0;
       const capAll = tanks.reduce((a, t) => a + cap(t), 0);
-      document.getElementById('fpTank').innerHTML = tanks.map(t => `<tr><td class="font-mono">${esc(t)}</td><td class="text-right">${kl(cap(t))}</td><td class="text-right font-mono ${per[t] < 0 ? 'text-rose-300' : ''}">${kl(per[t] || 0)}</td></tr>`).join('') + `<tr class="font-bold text-white"><td>Total${capAll ? ` (${Math.round(total / capAll * 100)}%)` : ''}</td><td class="text-right">${kl(capAll)}</td><td class="text-right">${kl(total)}</td></tr>`;
+      document.getElementById('fpTank').innerHTML = tanks.map(t => {
+        const v = per[t] || 0, c = cap(t), p = c ? v / c * 100 : null;
+        const col = p === null ? '#94a3b8' : p > 100 ? '#7c3aed' : p < 20 ? '#dc2626' : p < 40 ? '#d97706' : '#059669';
+        return `<div class="rounded-lg border border-slate-800 bg-white p-2"><div class="flex justify-between gap-1"><b class="font-mono">${esc(t)}</b><b style="color:${col}">${p === null ? '-' : Math.round(p) + '%'}</b></div><div class="h-1.5 my-1 rounded-full bg-slate-800 overflow-hidden"><div style="height:100%;width:${p === null ? 0 : Math.max(0, Math.min(p, 100))}%;background:${col}"></div></div><div class="text-slate-400"><span class="font-mono ${v < 0 ? 'text-rose-300' : 'text-white'}">${kl(v)}</span> / ${c ? kl(c) : 'belum diisi'}</div></div>`;
+      }).join('');
+      const capStock = tanks.reduce((a, t) => a + (cap(t) ? per[t] || 0 : 0), 0);
+      document.getElementById('fpTankSum').textContent = capAll ? `· terisi ${Math.round(capStock / capAll * 100)}% dari ${kl(capAll)} KL` : '';
       dChart('fpMonth', 'bar', names, months.map(v => v / 1000), '#0e7490');
       devisiDraw(year, ok, tf, reload);
       const sl = {}; flow.forEach(x => { const o = sl[x.tank] = sl[x.tank] || [0, 0]; o[x.transfer ? 1 : 0] += Number(x.liters) / 1000; });
