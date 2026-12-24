@@ -547,8 +547,13 @@
             <div id="fpMonths" class="grid grid-cols-6 lg:grid-cols-12 gap-1"></div>
             <div id="fpKpi" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div></div>
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
-            <div class="panel rounded-xl p-3"><div class="text-xs font-bold text-white mb-2">Stock per SLOC (KL, saat ini)</div><table class="w-full tbl text-left"><thead><tr><th>Storage</th><th class="text-right">Kapasitas</th><th class="text-right">Stock</th></tr></thead><tbody id="fpTank"></tbody></table></div>
+            <div class="panel rounded-xl p-3"><div class="flex justify-between items-center gap-2 mb-2"><div class="text-xs font-bold text-white">Stock per SLOC primer (KL, saat ini)</div><select id="slocMat" onchange="yearDraw()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px]"></select></div><table class="w-full tbl text-left"><thead><tr><th>Storage</th><th class="text-right">Kapasitas</th><th class="text-right">Stock</th></tr></thead><tbody id="fpTank"></tbody></table></div>
             <div class="panel rounded-xl p-3 lg:col-span-2"><div class="text-xs font-bold text-white mb-2">Konsumsi per bulan (KL)</div><div class="h-56"><canvas id="fpMonth"></canvas></div></div>
+          </div>
+          <div class="panel rounded-xl p-3 text-[11px]">
+            <div class="text-xs font-bold text-white mb-2">Analisa devisi (KL) · bulan dan tahun berjalan</div>
+            <div class="h-56 mb-2"><canvas id="devChart"></canvas></div>
+            <div class="overflow-auto max-h-80"><table class="w-full tbl text-left"><thead><tr><th>Devisi</th><th class="text-right">Bulan dipilih</th><th class="text-right">Setahun</th><th class="text-right">Porsi</th></tr></thead><tbody id="devBody"></tbody></table></div>
           </div>
           <div class="panel rounded-xl p-3 "><div class="text-xs font-bold text-white mb-2">Konsumsi per SLOC, setahun (KL) · oranye = transfer</div><div class="h-56"><canvas id="fpSloc"></canvas></div></div>
 
@@ -3356,6 +3361,35 @@ function renderAll() {
     // ===== Fuel Primer =====
     let fpData = null, fpRef = null, fpSel = 0;
     const kl = v => (v / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const isPrimer = t => /primer/i.test(String(t.category || ''));
+    // Samakan penulisan devisi yang maksudnya sama (data asli tidak diubah)
+    function normDevisi(v) {
+      let d = String(v || '').toUpperCase().replace(/\(.*?\)/g, ' ').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim();
+      if (!d || d === '-') return 'TANPA DEVISI';
+      if (d.length > 30 || /ADJUST|PENERIMAAN|DRAIN|LOADING|FLUSH|GT KE|DIST?SI?TRI|DISTRI|DITSRI|TER GR|CEK ULANG|PEMBELIAN|^(FT|TR|VT|CF|SR)\d/.test(d)) return 'LAINNYA';
+      if (/WISEL/.test(d)) return 'WISEL';
+      if (/BRIMOB/.test(d)) return 'BRIMOB';
+      if (d !== 'GPA') d = d.replace(/ (MNM|GPA)$/, '');
+      if (/^(HR|GA|HR[ .\/]?GA)$/.test(d)) return 'HRGA';
+      d = d.replace(/NURSERI|NURSEY/g, 'NURSERY').replace(/MEKANIKAL|MEKANIS/g, 'MECHANICAL').replace(/^PLANTING MECHANICAL$/, 'MECHANICAL PLANTING').replace(/ DAN /g, ' & ');
+      const map = { 'WS': 'WORKSHOP', 'WORKSOP': 'WORKSHOP', 'WAREHOUSE': 'CENTRAL WAREHOUSE', 'WAREOUSE': 'CENTRAL WAREHOUSE', 'MILL': 'MILLS', 'IRIGASI': 'IRRIGATION', 'IRIGASI AGRI': 'IRRIGATION', 'HSE': 'EHS', 'DORMY': 'DORMITORY', 'DORMI': 'DORMITORY', 'UPKEEP': 'UPKEEP & MANURING', 'MANURING': 'UPKEEP & MANURING', 'UPKEEP MANURING': 'UPKEEP & MANURING', 'IT': 'IT/OT', 'OT': 'IT/OT', 'NURSERY/PLANTING': 'PLANTING/NURSERY' };
+      return map[d] || d;
+    }
+    let devData = null, devYear = 0;
+    async function devisiDraw(year, ok, tf, reload) {
+      const body = document.getElementById('devBody');
+      if (reload || !devData || devYear !== year) {
+        const r = await sb.rpc('fms_dash_devisi', { p_year: year });
+        if (r.error) { body.innerHTML = `<tr><td colspan="4" class="text-amber-300">Gagal memuat: ${esc(r.error.message)}. Sudah jalankan devisi.sql?</td></tr>`; return; }
+        devData = r.data || []; devYear = year;
+      }
+      const o = {};
+      devData.filter(x => ok(x.material) && (tf || !x.transfer)).forEach(x => { const k = normDevisi(x.devisi), v = o[k] = o[k] || [0, 0]; v[1] += Number(x.liters); if (x.bulan === fpSel) v[0] += Number(x.liters); });
+      const rows = Object.entries(o).sort((a, b) => b[1][1] - a[1][1]), all = rows.reduce((a, r) => a + r[1][1], 0);
+      body.innerHTML = rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="text-right font-mono">${kl(v[0])}</td><td class="text-right font-mono">${kl(v[1])}</td><td class="text-right">${all ? (v[1] / all * 100).toFixed(1) : 0}%</td></tr>`).join('') || '<tr><td colspan="4">Belum ada data.</td></tr>';
+      const top = rows.slice(0, 10);
+      dChart('devChart', 'bar', top.map(r => r[0]), top.map(r => r[1][1] / 1000), '#0e7490');
+    }
     async function yearDraw(reload) {
       const tab = document.getElementById('tab-dashboard');
       if (!CLOUD || !sb || !cloudReady || !window.Chart || tab.classList.contains('hidden')) return;
@@ -3380,10 +3414,14 @@ function renderAll() {
       document.getElementById('fpKpi').innerHTML = [['Total stock', kl(total) + ' KL', `Bisa dipakai ${kl(usable)} KL`], [`Konsumsi ${names[fpSel - 1]}`, kl(use) + ' KL', ''], ['Rata-rata', kl(rate) + ' KL/hari', `${days} hari`], ['Stock coverage', rate ? (total / rate).toFixed(1) + ' hari' : '-', rate ? `Tanpa death stock: ${(usable / rate).toFixed(1)} hari` : '']]
         .map(([t, v, n]) => `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800"><div class="text-slate-400">${t}</div><div class="text-xl font-bold text-white">${v}</div><div class="text-slate-500">${n}</div></div>`).join('');
       const per = {}; stock.forEach(x => per[x.tank] = (per[x.tank] || 0) + Number(x.qty));
-      const tanks = [...new Set([...state.tanks.map(t => t.id), ...Object.keys(per)])].sort(), cap = id => Number((state.tanks.find(t => t.id === id) || {}).capacity) || 0;
+      fillSelect('slocMat', [['', 'Ikuti filter atas'], ...[...new Set(fpData.stock.map(x => x.material))].filter(Boolean).sort().map(m => [m, m])], '');
+      const sm = document.getElementById('slocMat').value;
+      if (sm) { Object.keys(per).forEach(k => delete per[k]); fpData.stock.filter(x => x.material === sm).forEach(x => per[x.tank] = (per[x.tank] || 0) + Number(x.qty)); }
+      const tanks = state.tanks.filter(isPrimer).map(t => t.id).sort(), cap = id => Number((state.tanks.find(t => t.id === id) || {}).capacity) || 0;
       const capAll = tanks.reduce((a, t) => a + cap(t), 0);
       document.getElementById('fpTank').innerHTML = tanks.map(t => `<tr><td class="font-mono">${esc(t)}</td><td class="text-right">${kl(cap(t))}</td><td class="text-right font-mono ${per[t] < 0 ? 'text-rose-300' : ''}">${kl(per[t] || 0)}</td></tr>`).join('') + `<tr class="font-bold text-white"><td>Total${capAll ? ` (${Math.round(total / capAll * 100)}%)` : ''}</td><td class="text-right">${kl(capAll)}</td><td class="text-right">${kl(total)}</td></tr>`;
       dChart('fpMonth', 'bar', names, months.map(v => v / 1000), '#0e7490');
+      devisiDraw(year, ok, tf, reload);
       const sl = {}; flow.forEach(x => { const o = sl[x.tank] = sl[x.tank] || [0, 0]; o[x.transfer ? 1 : 0] += Number(x.liters) / 1000; });
       const keys = Object.keys(sl).sort((a, b) => sl[b][0] + sl[b][1] - sl[a][0] - sl[a][1]);
       if (dCharts.fpSloc) dCharts.fpSloc.destroy();
