@@ -385,7 +385,7 @@
         <section id="tab-gi" class="tab-panel hidden space-y-3">
             <details class="panel rounded-xl p-3 mb-3 text-[11px]" ontoggle="if (this.open) { miTanks(); miShow(miMode); }">
               <summary class="cursor-pointer text-sm font-bold text-white">✍️ Input Manual Transaksi</summary>
-              <div class="flex flex-wrap items-center gap-2 mt-2"><b>Tanggal:</b><input type="date" id="miDay" class="bg-slate-950 border border-slate-700 rounded px-2 py-1" /><b>Isi per tangki:</b><input id="miTank" list="miTankList" onchange="miPickTank()" placeholder="Semua tangki (ketik / pilih)" class="w-56 bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /><datalist id="miTankList"></datalist><datalist id="miUnitList"></datalist></div>
+              <div class="flex flex-wrap items-center gap-2 mt-2"><b>Tanggal:</b><input type="date" id="miDay" class="bg-slate-950 border border-slate-700 rounded px-2 py-1" /><b>Isi per tangki:</b><input id="miTank" list="miTankList" onchange="miPickTank()" placeholder="Semua tangki (ketik / pilih)" class="w-56 bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /><span id="miMatBox" style="display:none"><b>Material:</b> <select id="miMatTop" class="bg-slate-950 border border-slate-700 rounded px-2 py-1"></select></span><datalist id="miTankList"></datalist><datalist id="miUnitList"></datalist></div>
               <div id="miTankInfo" class="mt-2"></div>
               <div class="flex gap-2 my-2">
                 <button id="miTab-IN" onclick="miShow('IN')" class="px-4 py-1.5 rounded font-bold border">⬇ IN (Terima)</button>
@@ -2058,7 +2058,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     let miMode = 'OUT';
     const miBody = () => document.getElementById('miBody-' + miMode);
     let miTankId = '';
-    const miKeys = () => Object.keys(MI[miMode]).filter(k => !(miTankId && k === 'tank'));
+    const miHidden = k => !!miTankId && (k === 'tank' || k === 'mat');
+    function miSetMat() {
+      const t = state.tanks.find(x => x.id === miTankId), el = document.getElementById('miMatTop');
+      document.getElementById('miMatBox').style.display = t ? '' : 'none';
+      if (!t) return;
+      const mats = tankMats(t), pref = [...mats].sort((a, b) => matStock(t, b) - matStock(t, a))[0];
+      el.innerHTML = mats.map(m => `<option ${m === pref ? 'selected' : ''}>${esc(m)}</option>`).join('');
+    }
+    const miKeys = () => Object.keys(MI[miMode]).filter(k => !miHidden(k));
     function miTanks() {
       const opt = (v, label) => `<option value="${esc(v)}">${esc(label || '')}</option>`;
       document.getElementById('miTankList').innerHTML = state.tanks.map(t => t.id).sort().map(id => opt(id)).join('');
@@ -2071,7 +2079,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (id && !state.tanks.some(t => t.id === id)) { el.value = miTankId; return showToast(`Tangki ${id} tidak ada`, 'warn'); }
       if (id === miTankId) return el.value = id;
       if (bodies.some(b => [...b.querySelectorAll('input,select')].some(i => i.value.trim())) && !confirm('Ganti tangki akan menghapus isian yang belum disimpan. Lanjutkan?')) return el.value = miTankId;
-      el.value = miTankId = id; bodies.forEach(b => b.innerHTML = ''); miShow(miMode); miInfo();
+      el.value = miTankId = id; bodies.forEach(b => b.innerHTML = ''); miSetMat(); miShow(miMode); miInfo();
     }
     function miInfo() {
       const box = document.getElementById('miTankInfo'), t = state.tanks.find(x => x.id === miTankId);
@@ -2094,23 +2102,25 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       h.textContent = MI_INFO[mode][1] + ' Bisa paste dari Excel dengan urutan kolom yang sama.'; h.style.color = btn.style.background = MI_INFO[mode][0];
       btn.textContent = 'Simpan ' + mode; document.getElementById('miMsg').textContent = '';
       if (!miBody().rows.length) miAdd(5);
-      const col = Object.keys(MI[mode]).indexOf('tank');
-      document.querySelector('#miTbl-' + mode + ' thead tr').cells[col].style.display = miTankId ? 'none' : '';
-      [...miBody().rows].forEach(r => r.cells[col].style.display = miTankId ? 'none' : '');
+      Object.keys(MI[mode]).forEach((k, col) => {
+        const d = miHidden(k) ? 'none' : '';
+        document.querySelector('#miTbl-' + mode + ' thead tr').cells[col].style.display = d;
+        [...miBody().rows].forEach(r => r.cells[col].style.display = d);
+      });
     }
     function miAdd(n) {
       const css = 'bg-slate-950 border border-slate-700 rounded px-1 py-1';
       const mats = [...new Set(state.tanks.flatMap(tankMats))].sort();
       const field = k => k === 'mat' ? `<select data-k="mat" class="${css}"><option value=""></option>${mats.map(m => `<option>${esc(m)}</option>`).join('')}</select>`
         : `<input data-k="${k}" ${k === 'time' ? 'type="time"' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' && miMode === 'OUT' ? 'list="miUnitList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
-      miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miTankId && k === 'tank' ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}</tr>`.repeat(n));
+      miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miHidden(k) ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}</tr>`.repeat(n));
     }
     function miPaste(e) {
       const text = e.clipboardData.getData('text'), el = e.target.closest('[data-k]');
       if (!el || !text.includes('\t')) return;
       e.preventDefault();
       const data = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
-      if (el.dataset.k === Object.keys(MI[miMode]).find(k => !(miTankId && k === 'tank')) && miDate((data[0][0] || '').trim())) {
+      if (el.dataset.k === Object.keys(MI[miMode]).find(k => !miHidden(k)) && miDate((data[0][0] || '').trim())) {
         const days = new Set(data.map(r => miDate(r[0].trim())));
         if (days.size > 1) return document.getElementById('miMsg').textContent = 'Paste dibatalkan: input satu tanggal saja per simpan.';
         document.getElementById('miDay').value = [...days][0]; data.forEach(r => r.shift());
@@ -2133,7 +2143,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       [...miBody().rows].forEach((tr, i) => {
         const r = { type: mode, dest: '', unit: '', hm: '', zone: '', fuelman: '', mt: '', gi: '' }; Object.keys(MI[mode]).forEach(k => r[k] = tr.querySelector(`[data-k="${k}"]`).value.trim());
         if (!Object.keys(MI[mode]).some(k => r[k])) return;
-        if (miTankId) { r.tank = miTankId; const tm = state.tanks.find(t => t.id === miTankId); if (!r.mat && tm && tankMats(tm).length === 1) r.mat = tankMats(tm)[0]; }
+        if (miTankId) { r.tank = miTankId; r.mat = document.getElementById('miMatTop').value; }
         const date = miDate(document.getElementById('miDay').value), liters = miNum(r.liters), mat = r.mat.toUpperCase();
         const tank = state.tanks.find(t => t.id === r.tank.toUpperCase()), dest = state.tanks.find(t => t.id === r.dest.toUpperCase());
         const bad = [];
@@ -2174,7 +2184,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           if (d > 0 && t.capacity && tankStock(t) + d > t.capacity) warn.push(`${t.id}: melebihi kapasitas`);
         });
         msg.textContent = '';
-        if (!confirm(`Simpan ${items.length} baris ${mode} tanggal ${items[0].date}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
+        if (!confirm(`Simpan ${items.length} baris ${mode} tanggal ${items[0].date}${miTankId ? ` · ${miTankId} · ${items[0].mat}` : ''}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
         rows.forEach(tx => state.transactions.unshift(tx));
         Object.values(net).forEach(({ t, mat, d }) => {
           if (!ledger) return adjustMat(t, mat, d);
