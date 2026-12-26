@@ -2249,7 +2249,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const btns = [...document.querySelectorAll('#sidebar nav > button[data-tab]')].filter(b => !b.classList.contains('hidden') && b.style.display !== 'none');
       bar.innerHTML = '<div style="display:flex;overflow-x:auto"></div>';
       [...btns.map(b => [b.textContent.trim(), () => { if (b.dataset.tab === 'master') toggleSidebar(true); b.click(); }]), ['☰ Menu', () => toggleSidebar(true)]].forEach(([label, fn]) => {
-        const x = document.createElement('button'); x.textContent = label; x.style.cssText = 'flex:1 0 auto;white-space:nowrap;padding:14px 10px;font-weight:700;font-size:12px'; x.onclick = fn; bar.firstChild.appendChild(x);
+        const x = document.createElement('button'); const icon = label.split(' ')[0], badge = (label.match(/\s(\d+)$/) || [])[1];
+        x.title = label; x.setAttribute('aria-label', label);
+        x.textContent = innerWidth < 640 ? icon + (badge && badge !== '0' ? ' ' + badge : '') : label; x.style.cssText = (innerWidth < 640 ? 'flex:1 1 0;min-width:0;padding:12px 0;font-size:20px' : 'flex:1 0 auto;padding:14px 10px;font-size:12px') + ';white-space:nowrap;font-weight:700'; x.onclick = fn; bar.firstChild.appendChild(x);
       });
     }
     addEventListener('resize', () => bottomNav());
