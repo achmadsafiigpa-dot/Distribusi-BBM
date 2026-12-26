@@ -2207,26 +2207,49 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       await ensureTxRange(day.slice(0, 7), day.slice(0, 7));
       const rows = state.transactions.filter(t => t.date === day && (!tank || t.tankId === tank) && (!giOnly || (Number(t.litersOut) > 0 && t.giNo)));
       const L = v => Number(v || 0) ? Number(v).toLocaleString('id-ID') : '', title = giOnly ? 'LAPORAN GOOD ISSUE' : 'DAILY TIMESHEET BBM';
-      const cols = ['Jam', 'Jenis', 'Unit / Tujuan / Sumber', 'Material', 'Masuk (L)', 'Keluar (L)', 'HM/KM', 'Operator', 'Divisi', 'Lokasi', 'Fuelman', 'No. PO', 'No. MT', 'No. GI', 'Note'];
+      let net = null;
+      if (!giOnly && CLOUD && sb) {
+        const now = await sb.rpc('fms_dash_stock');
+        if (!now.error && now.data) {
+          net = {}; now.data.forEach(x => net[x.tank] = (net[x.tank] || 0) + Number(x.qty));
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await sb.from('fms_transactions').select('tank_id,liters_in,liters_out').gte('tx_date', day).order('id').range(from, from + 999);
+            if (error) { net = null; break; }
+            data.forEach(x => net[x.tank_id] = (net[x.tank_id] || 0) - Number(x.liters_in || 0) + Number(x.liters_out || 0));
+            if (data.length < 1000) break;
+          }
+        }
+      }
+      const num = v => v === undefined || v === null || v === '' ? '-' : Number(v).toLocaleString('id-ID');
+      const meterText = id => {
+        const ses = (state.sessions || []).filter(x => x.tankId === id && x.startedAt && new Date(x.startedAt).toLocaleDateString('en-CA') === day).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+        const ids = [...new Set(ses.flatMap(x => Object.keys(x.outlet || {})))];
+        const pick = (list, m, k) => num((list.find(x => x.outlet && x.outlet[m] && x.outlet[m][k] != null) || { outlet: {} }).outlet[m]?.[k]);
+        const join = (list, k) => ids.map(m => (ids.length > 1 ? m + ': ' : '') + pick(list, m, k)).join(' | ') || '-';
+        return [join(ses, 'start'), join([...ses].reverse(), 'end')];
+      };
+      const cols = ['No', 'Jam', 'Jenis', 'Unit / Tujuan / Sumber', 'Material', 'Masuk (L)', 'Keluar (L)', 'HM/KM', 'Operator', 'Divisi', 'Lokasi', 'Fuelman', 'No. PO', 'No. MT', 'No. GI', 'Note'];
       const pages = [...new Set(rows.map(t => t.tankId))].sort().map(id => {
         const list = rows.filter(t => t.tankId === id).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
         const sum = k => list.reduce((a, t) => a + Number(t[k] || 0), 0);
-        return `<section><h2>${title}</h2><p>Tanggal: <b>${esc(day)}</b> &nbsp; Tangki: <b>${esc(id)}</b></p><table><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${list.map(t => `<tr>${[t.time, t.type, t.unit, t.material, L(t.litersIn), L(t.litersOut), t.hmKm || '', t.operator, t.division, t.zone, t.fuelman, t.poNo, t.yonyouDoc, t.giNo, t.note].map(v => `<td>${esc(String(v ?? ''))}</td>`).join('')}</tr>`).join('')}<tr><th colspan="4">TOTAL</th><th>${L(sum('litersIn'))}</th><th>${L(sum('litersOut'))}</th><th colspan="9"></th></tr></table><div class="sign"><span>Fuelman</span><span>Admin Warehouse</span><span>Mengetahui</span></div></section>`;
+        const awal = net ? net[id] || 0 : null, tin = sum('litersIn'), tout = sum('litersOut'), meter = meterText(id);
+        const head = giOnly ? '' : `<table class="sum"><tr>${['Totalisator Awal', 'Totalisator Akhir', 'Stock Awal (L)', 'Total IN (L)', 'Total OUT (L)', 'Stock Akhir (L)'].map(h => `<th>${h}</th>`).join('')}</tr><tr>${[meter[0], meter[1], num(awal), num(tin), num(tout), num(awal === null ? null : awal + tin - tout)].map(v => `<td>${esc(v)}</td>`).join('')}</tr></table>`;
+        return `<section><h2>${title}</h2><p>Tanggal: <b>${esc(day)}</b> &nbsp; Tangki: <b>${esc(id)}</b></p>${head}<table><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${list.map((t, i) => `<tr>${[i + 1, t.time, t.type, t.unit, t.material, L(t.litersIn), L(t.litersOut), t.hmKm || '', t.operator, t.division, t.zone, t.fuelman, t.poNo, t.yonyouDoc, t.giNo, t.note].map(v => `<td>${esc(String(v ?? ''))}</td>`).join('')}</tr>`).join('')}<tr><th colspan="5">TOTAL</th><th>${L(sum('litersIn'))}</th><th>${L(sum('litersOut'))}</th><th colspan="9"></th></tr></table><div class="sign"><span>Fuelman</span><span>Admin Warehouse</span><span>Mengetahui</span></div></section>`;
       }).join('');
-      w.document.write(`<title>${title} ${esc(day)}</title><style>@page{size:A4 landscape;margin:8mm}body{font:10px Arial}h2{margin:0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #555;padding:2px 4px;text-align:left}section{break-after:page}.sign{display:flex;justify-content:space-around;margin-top:14px;height:60px}</style>${pages || '<p>Tidak ada transaksi.</p>'}`);
+      w.document.write(`<title>${title} ${esc(day)}</title><style>@page{size:A4 landscape;margin:8mm}body{font:10px Arial}h2{margin:0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #555;padding:2px 4px;text-align:left}section{break-after:page}.sum{margin-bottom:6px}.sum td{font-size:13px;font-weight:bold}.sign{display:flex;justify-content:space-around;margin-top:14px;height:60px}</style>${pages || '<p>Tidak ada transaksi.</p>'}`);
       w.document.close(); w.focus(); w.print();
     }
     // Menu bawah untuk tim lapangan di HP & tablet
     function bottomNav() {
       let bar = document.getElementById('bottomNav');
       if (!bar) { bar = document.createElement('div'); bar.id = 'bottomNav'; bar.className = 'lg:hidden'; bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:25;background:#fff;border-top:1px solid #cbd5e1;padding-bottom:env(safe-area-inset-bottom,0px)'; document.body.appendChild(bar); }
-      const acc = getActiveAccount(), on = !!acc && OPERATOR_ROLES.includes(acc.role);
+      const acc = getActiveAccount(), on = !!acc;
       bar.hidden = !on; document.body.style.paddingBottom = on && innerWidth < 1024 ? '64px' : '';
       if (!on) return;
       const btns = [...document.querySelectorAll('#sidebar nav > button[data-tab]')].filter(b => !b.classList.contains('hidden') && b.style.display !== 'none');
-      bar.innerHTML = '<div style="display:flex"></div>';
-      [...btns.map(b => [b.textContent.trim(), () => b.click()]), ['☰ Menu', () => toggleSidebar(true)]].forEach(([label, fn]) => {
-        const x = document.createElement('button'); x.textContent = label; x.style.cssText = 'flex:1;padding:14px 4px;font-weight:700;font-size:13px'; x.onclick = fn; bar.firstChild.appendChild(x);
+      bar.innerHTML = '<div style="display:flex;overflow-x:auto"></div>';
+      [...btns.map(b => [b.textContent.trim(), () => { if (b.dataset.tab === 'master') toggleSidebar(true); b.click(); }]), ['☰ Menu', () => toggleSidebar(true)]].forEach(([label, fn]) => {
+        const x = document.createElement('button'); x.textContent = label; x.style.cssText = 'flex:1 0 auto;white-space:nowrap;padding:14px 10px;font-weight:700;font-size:12px'; x.onclick = fn; bar.firstChild.appendChild(x);
       });
     }
     addEventListener('resize', () => bottomNav());
