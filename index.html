@@ -383,6 +383,20 @@
 
         <!-- SECTION 5b: GOOD ISSUE -->
         <section id="tab-gi" class="tab-panel hidden space-y-3">
+            <details class="panel rounded-xl p-3 mb-3 text-[11px]" ontoggle="if (this.open) { miTanks(); miShow(miMode); }">
+              <summary class="cursor-pointer text-sm font-bold text-white">✍️ Input Manual Transaksi</summary>
+              <div class="flex flex-wrap items-center gap-2 mt-2"><b>Isi per tangki:</b><select id="miTank" onchange="miPickTank()" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono"></select></div>
+              <div id="miTankInfo" class="mt-2"></div>
+              <div class="flex gap-2 my-2">
+                <button id="miTab-IN" onclick="miShow('IN')" class="px-4 py-1.5 rounded font-bold border">⬇ IN (Terima)</button>
+                <button id="miTab-OUT" onclick="miShow('OUT')" class="px-4 py-1.5 rounded font-bold border">⬆ OUT (Ke Unit)</button>
+                <button id="miTab-TRANSFER" onclick="miShow('TRANSFER')" class="px-4 py-1.5 rounded font-bold border">⇄ TRANSFER (Antar Tangki)</button>
+              </div>
+              <div id="miHint" class="mb-2 font-semibold"></div>
+              <div class="overflow-x-auto" id="miForms" onpaste="miPaste(event)"></div>
+              <div class="flex gap-2 mt-2"><button onclick="miAdd(5)" class="px-3 py-1 rounded bg-slate-700 text-white">+ 5 baris</button><button id="miSave" onclick="miSave()" class="px-3 py-1 rounded text-white font-bold"></button></div>
+              <div id="miMsg" class="mt-2 text-rose-300 whitespace-pre-line"></div>
+            </details>
           <div class="panel rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div><div class="text-sm font-bold text-white">Good Issue (GI)</div><div class="text-[11px] text-slate-400">Setiap transaksi pengisian wajib diberi nomor GI oleh Admin WH.</div></div>
@@ -2033,6 +2047,129 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!no) return showToast('Nomor GI wajib diisi', 'warn');
       t.giNo = no; t.giBy = getActiveAccount().name; t.giAt = new Date().toISOString();
       saveState(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); renderAll(); showToast(`GI ${no} tersimpan untuk ${t.unit} (${t.litersOut} L)`, 'success');
+    }
+    // ===== Input manual transaksi oleh Admin WH =====
+    const MI = {
+      IN: { date: 'Tanggal', time: 'Jam', tank: 'Tangki Penerima', mat: 'Material', liters: 'Liter', unit: 'Sumber / Supplier', mt: 'No. Dokumen' },
+      OUT: { date: 'Tanggal', time: 'Jam', tank: 'Tangki', mat: 'Material', liters: 'Liter', unit: 'Unit / Alat', hm: 'HM/KM', zone: 'Lokasi', fuelman: 'Fuelman', mt: 'No. MT', gi: 'No. GI' },
+      TRANSFER: { date: 'Tanggal', time: 'Jam', tank: 'Tangki ASAL', dest: 'Tangki TUJUAN', mat: 'Material', liters: 'Liter', fuelman: 'Petugas', mt: 'No. Dokumen' }
+    };
+    const MI_INFO = { IN: ['#047857', 'BBM MASUK ke tangki (dari supplier). Stok bertambah.'], OUT: ['#c2410c', 'BBM KELUAR ke unit/alat. Stok berkurang dan dihitung konsumsi.'], TRANSFER: ['#4338ca', 'Pindah antar tangki. Asal berkurang, tujuan bertambah, TIDAK dihitung konsumsi.'] };
+    let miMode = 'OUT';
+    const miBody = () => document.getElementById('miBody-' + miMode);
+    let miTankId = '';
+    const miKeys = () => Object.keys(MI[miMode]).filter(k => !(miTankId && k === 'tank'));
+    function miTanks() {
+      const el = document.getElementById('miTank');
+      el.innerHTML = '<option value="">Semua tangki (isi kolom Tangki)</option>' + state.tanks.map(t => t.id).sort().map(id => `<option>${esc(id)}</option>`).join('');
+      el.value = miTankId; miInfo();
+    }
+    function miPickTank() {
+      const el = document.getElementById('miTank'), bodies = [...document.querySelectorAll('#miForms tbody')];
+      if (bodies.some(b => [...b.querySelectorAll('input')].some(i => i.value.trim())) && !confirm('Ganti tangki akan menghapus isian yang belum disimpan. Lanjutkan?')) return el.value = miTankId;
+      miTankId = el.value; bodies.forEach(b => b.innerHTML = ''); miShow(miMode); miInfo();
+    }
+    function miInfo() {
+      const box = document.getElementById('miTankInfo'), t = state.tanks.find(x => x.id === miTankId);
+      if (!t) return box.innerHTML = '';
+      const last = state.transactions.filter(x => x.tankId === t.id).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.ts || 0) - (a.ts || 0)).slice(0, 8);
+      const L = v => Number(v || 0).toLocaleString('id-ID');
+      box.innerHTML = `<div class="p-2 rounded-lg border border-slate-800"><b class="font-mono">${esc(t.id)}</b> · Stok: ${tankMats(t).map(m => `${esc(m)} <b>${L(matStock(t, m))} L</b>`).join(' · ')} · Kapasitas ${t.capacity ? L(t.capacity) + ' L' : '-'}
+        <div class="text-slate-400 mt-1">Transaksi terakhir (cek supaya tidak dobel):</div>${last.map(x => `<div class="font-mono">${esc(x.date)} · ${Number(x.litersIn) > 0 ? '+' + L(x.litersIn) : '-' + L(x.litersOut)} L · ${esc(x.material)} · ${esc(x.unit || '-')}</div>`).join('') || '<div>Belum ada di data yang dimuat</div>'}</div>`;
+    }
+    function miShow(mode) {
+      miMode = mode;
+      const box = document.getElementById('miForms');
+      if (!box.children.length) box.innerHTML = Object.entries(MI).map(([m, c]) => `<table id="miTbl-${m}" class="tbl text-left"><thead><tr>${Object.values(c).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody id="miBody-${m}"></tbody></table>`).join('');
+      Object.keys(MI).forEach(m => {
+        document.getElementById('miTbl-' + m).style.display = m === mode ? '' : 'none';
+        const b = document.getElementById('miTab-' + m), on = m === mode;
+        b.style.background = on ? MI_INFO[m][0] : '#fff'; b.style.color = on ? '#fff' : MI_INFO[m][0]; b.style.borderColor = MI_INFO[m][0];
+      });
+      const h = document.getElementById('miHint'), btn = document.getElementById('miSave');
+      h.textContent = MI_INFO[mode][1] + ' Bisa paste dari Excel dengan urutan kolom yang sama.'; h.style.color = btn.style.background = MI_INFO[mode][0];
+      btn.textContent = 'Simpan ' + mode; document.getElementById('miMsg').textContent = '';
+      if (!miBody().rows.length) miAdd(5);
+      const col = Object.keys(MI[mode]).indexOf('tank');
+      document.querySelector('#miTbl-' + mode + ' thead tr').cells[col].style.display = miTankId ? 'none' : '';
+      [...miBody().rows].forEach(r => r.cells[col].style.display = miTankId ? 'none' : '');
+    }
+    function miAdd(n) {
+      miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miTankId && k === 'tank' ? 'style="display:none"' : ''}><input data-k="${k}" class="${k === 'unit' || k === 'date' ? 'w-28' : 'w-24'} bg-slate-950 border border-slate-700 rounded px-1 py-1" /></td>`).join('')}</tr>`.repeat(n));
+    }
+    function miPaste(e) {
+      const text = e.clipboardData.getData('text'), el = e.target.closest('[data-k]');
+      if (!el || !text.includes('\t')) return;
+      e.preventDefault();
+      const data = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+      const keys = miKeys(), body = miBody(), r0 = el.closest('tr').sectionRowIndex, c0 = keys.indexOf(el.dataset.k);
+      if (r0 + data.length > body.rows.length) miAdd(r0 + data.length - body.rows.length);
+      data.forEach((row, i) => row.forEach((v, j) => { const f = body.rows[r0 + i].querySelector(`[data-k="${keys[c0 + j]}"]`); if (f) f.value = v.trim(); }));
+    }
+    const miNum = v => Number(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v) ? v.replace(/\./g, '').replace(',', '.') : v.replace(',', '.'));
+    function miDate(v) {
+      const a = v.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/), iso = a ? `${a[3]}-${a[2].padStart(2, '0')}-${a[1].padStart(2, '0')}` : v;
+      const d = new Date(iso + 'T00:00:00Z');
+      return /^\d{4}-\d{2}-\d{2}$/.test(iso) && !isNaN(d) && d.toISOString().slice(0, 10) === iso && iso <= getTodayISO() ? iso : '';
+    }
+    async function miSave() {
+      if (!requireRole(['ADMIN_WH'], 'Input manual transaksi')) return;
+      const msg = document.getElementById('miMsg'), btn = document.getElementById('miSave');
+      const mats = new Set(state.tanks.flatMap(tankMats)), errors = [], items = [], used = [];
+      const mode = miMode;
+      [...miBody().rows].forEach((tr, i) => {
+        const r = { type: mode, dest: '', unit: '', hm: '', zone: '', fuelman: '', mt: '', gi: '' }; Object.keys(MI[mode]).forEach(k => r[k] = tr.querySelector(`[data-k="${k}"]`).value.trim());
+        if (!Object.keys(MI[mode]).some(k => r[k])) return;
+        if (miTankId) { r.tank = miTankId; const tm = state.tanks.find(t => t.id === miTankId); if (!r.mat && tm && tankMats(tm).length === 1) r.mat = tankMats(tm)[0]; }
+        const date = miDate(r.date), liters = miNum(r.liters), mat = r.mat.toUpperCase();
+        const tank = state.tanks.find(t => t.id === r.tank.toUpperCase()), dest = state.tanks.find(t => t.id === r.dest.toUpperCase());
+        const bad = [];
+        if (!date) bad.push('tanggal');
+        if (r.time && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(r.time)) bad.push('jam');
+        if (!tank) bad.push('tangki');
+        if (!mats.has(mat)) bad.push('material');
+        if (!(liters > 0)) bad.push('liter');
+        if (r.type === 'TRANSFER' && (!dest || dest === tank)) bad.push('tangki tujuan');
+        if (r.type !== 'TRANSFER' && !r.unit) bad.push('unit/sumber');
+        if (r.type !== 'TRANSFER' && (state.tanks.some(t => t.id === r.unit.toUpperCase()) || /DISTRIBUSI|TRANSFER|MUTASI/i.test(r.unit))) bad.push('unit/sumber (antar tangki pakai form TRANSFER)');
+        if (bad.length) errors.push(`Baris ${i + 1}: cek ${bad.join(', ')}`);
+        else { items.push({ r, date, liters, mat, tank, dest, no: i + 1 }); used.push(tr); }
+      });
+      if (errors.length || !items.length) return msg.textContent = errors.join('\n') || 'Belum ada baris diisi.';
+      btn.disabled = true; msg.textContent = 'Memeriksa...';
+      try {
+        const months = items.map(x => x.date.slice(0, 7)).sort();
+        await ensureTxRange(months[0], months[months.length - 1]);
+        const warn = [], net = {}, rows = [], seen = state.transactions.slice();
+        const by = getActiveAccount().name, stamp = Date.now();
+        items.forEach(({ r, date, liters, mat, tank, dest, no }) => {
+          const base = { ts: new Date(`${date}T${(r.time || '00:00').padStart(5, '0')}:00`).getTime(), date, time: r.time, material: mat, blockLc: '-', hmKm: miNum(r.hm || '0') || 0, zone: r.zone, fuelman: r.fuelman, yonyouDoc: r.mt.toUpperCase(), manual: true, createdBy: by, createdAt: new Date().toISOString() };
+          const add = (suffix, t, type, unit, litersIn, litersOut) => {
+            const tx = { ...base, tx_ref: `MAN-${stamp}-${no}${suffix}`, tankId: t.id, type, unit, litersIn, litersOut, ...(litersOut && r.gi ? { giNo: r.gi.toUpperCase() } : {}) };
+            if (seen.some(x => x.date === date && x.tankId === t.id && Number(x.litersIn || 0) === litersIn && Number(x.litersOut || 0) === litersOut && String(x.unit).toUpperCase() === unit.toUpperCase())) warn.push(`Baris ${no}: mirip transaksi yang sudah ada`);
+            seen.push(tx); rows.push(tx);
+            const k = `${t.id}|${mat}`; (net[k] = net[k] || { t, mat, d: 0 }).d += litersIn - litersOut;
+          };
+          if (r.type === 'IN') add('', tank, 'IN', r.unit, liters, 0);
+          else if (r.type === 'OUT') add('', tank, 'ISSUE', r.unit.toUpperCase(), 0, liters);
+          else { add('-A', tank, 'TRANSFER', `TRANSFER ${dest.id}`, 0, liters); add('-B', dest, 'TRANSFER', `TRANSFER ${tank.id}`, liters, 0); }
+        });
+        Object.values(net).forEach(({ t, mat, d }) => {
+          const after = matStock(t, mat) + d;
+          if (after < 0) warn.push(`${t.id} ${mat}: stok jadi minus`);
+          if (d > 0 && t.capacity && tankStock(t) + d > t.capacity) warn.push(`${t.id}: melebihi kapasitas`);
+        });
+        msg.textContent = '';
+        if (!confirm(`Simpan ${items.length} baris ${mode}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
+        rows.forEach(tx => state.transactions.unshift(tx));
+        Object.values(net).forEach(({ t, mat, d }) => {
+          if (!ledger) return adjustMat(t, mat, d);
+          const o = ledger[t.id] = ledger[t.id] || {}; o[ledgerKey(mat)] = (o[ledgerKey(mat)] || 0) + d;
+        });
+        ledgerAt = Date.now();
+        saveState(); used.forEach(tr => tr.remove()); if (miMode === mode) miAdd(used.length); renderAll();
+        showToast(`${items.length} baris disimpan`, 'success'); miInfo();
+      } finally { btn.disabled = false; }
     }
     // ===== FUELMAN: login -> scan barcode tangki -> pre-ops -> pengisian =====
     let fmVia = 'BARCODE', fmPending = null, fmKey = '', fmDateSet = '', scanStream = null, scanTimer = null;
