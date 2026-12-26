@@ -897,13 +897,35 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const DEFAULT_STATE = { activeAccountId: 'ACC-ADMIN-1', docCounterByDate: {}, accounts: [{ ...LOCAL_ADMIN }], units: [], tanks: [], requests: [], timesheets: [], sessions: [], transactions: [], schedules: [], stockReports: [], roleModules: {} };
 
     // ===== Multi-material per tangki =====
-    function tankMats(t) { return (t.materials && t.materials.length) ? t.materials : ['B50']; }
-    function matStock(t, m) { return Number((t.stockByMat || {})[m]) || 0; }
+    // Stok resmi = hitungan server dari transaksi (sama dengan Dashboard). B40 digabung ke B50.
+    let ledger = null, ledgerAt = 0;
+    const ledgerKey = m => m === 'B40' ? 'B50' : m;
+    function tankMats(t) {
+      const base = (t.materials && t.materials.length) ? t.materials : ['B50'];
+      const extra = Object.keys((ledger || {})[t.id] || {}).filter(m => ledger[t.id][m] > 0 && !base.some(b => ledgerKey(b) === m));
+      return [...base, ...extra];
+    }
+    function matStock(t, m) {
+      if (!ledger) return Number((t.stockByMat || {})[m]) || 0;
+      if (m === 'B40' && tankMats(t).includes('B50')) return 0;
+      return Math.max(0, Number((ledger[t.id] || {})[ledgerKey(m)]) || 0);
+    }
+    function tankStock(t) { return ledger ? tankMats(t).reduce((a, m) => a + matStock(t, m), 0) : Number(t.stock || 0); }
+    async function loadLedger() {
+      if (!CLOUD || !sb || Date.now() - ledgerAt < 60000) return;
+      ledgerAt = Date.now();
+      const { data, error } = await sb.rpc('fms_dash_stock');
+      if (error || !data || !data.length) { ledgerAt = 0; return; }
+      ledger = {};
+      (data || []).forEach(x => { (ledger[x.tank] = ledger[x.tank] || {})[x.material] = Number(x.qty); });
+      renderAll();
+    }
     function recalcTankStock(t) { t.stock = Number(tankMats(t).reduce((a, m) => a + matStock(t, m), 0).toFixed(2)); }
     function adjustMat(t, m, delta) {
       t.stockByMat = t.stockByMat || {};
       if (!tankMats(t).includes(m)) t.materials = [...tankMats(t), m];
       t.stockByMat[m] = Number(Math.max(0, matStock(t, m) + delta).toFixed(2));
+      if (ledger) { const o = ledger[t.id] = ledger[t.id] || {}; o[ledgerKey(m)] = (o[ledgerKey(m)] || 0) + delta; }
       recalcTankStock(t);
     }
     let state = loadState();
@@ -1767,14 +1789,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const prefer = state.tanks.find(t => t.id === c.l.assignedTank && isMobileFT(t));
         const home = fts.find(serves) || prefer || fts[0];
         const order = [home, ...fts.filter(t => t !== home && serves(t)), ...fts.filter(t => t !== home && !serves(t))];
-        const pick = order.find(t => planned[t.id] + need <= Number(t.stock || 0)) || home;
+        const pick = order.find(t => planned[t.id] + need <= Number(tankStock(t) || 0)) || home;
         planned[pick.id] += need;
         groups[pick.id].push(c);
         c.l.assignedTank = pick.id;
       });
       state.schedules = state.schedules.filter(x => x.date !== date);
       fts.forEach(t => { if (groups[t.id].length) state.schedules.push({ date, ftId: t.id, stops: groups[t.id].map(c => c.key) }); });
-      const over = fts.filter(t => planned[t.id] > Number(t.stock || 0)).map(t => t.id);
+      const over = fts.filter(t => planned[t.id] > Number(tankStock(t) || 0)).map(t => t.id);
       saveState(); renderDispatchTable();
       showToast(`${cands.length} unit disusun ke ${state.schedules.filter(x => x.date === date).length} FT` + (over.length ? ` — stok kurang: ${over.join(', ')}` : ''), over.length ? 'warn' : 'success');
     }
@@ -2450,7 +2472,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!requireRole(['ADMIN'], 'Kelola Tangki & FT')) return;
       const t = state.tanks.find(x => x.id === id); if (!t) return;
       const g = (k, v) => { document.getElementById(k).value = v ?? ''; };
-      g('tankEditId', t.id); g('tankId', t.id); g('tankName', t.name); g('tankCat', t.category); g('tankZone', t.zone); g('tankAreas', (t.areas || []).join(',')); g('tankCap', t.capacity); g('tankStock', t.stock); g('tankPlate', t.plate); g('tankDriver', t.driver); g('tankDriverPhone', t.driverPhone);
+      g('tankEditId', t.id); g('tankId', t.id); g('tankName', t.name); g('tankCat', t.category); g('tankZone', t.zone); g('tankAreas', (t.areas || []).join(',')); g('tankCap', t.capacity); g('tankStock', tankStock(t)); g('tankPlate', t.plate); g('tankDriver', t.driver); g('tankDriverPhone', t.driverPhone);
       [...document.getElementById('tankFuelmen').options].forEach(o => { o.selected = (t.fuelmanIds || []).includes(o.value); });
       document.getElementById('tankId').readOnly = true; document.getElementById('tankStock').disabled = true; renderTankMatGrid(t);
       document.getElementById('tankSubmitBtn').textContent = 'Simpan perubahan'; document.getElementById('tankFormTitle').textContent = 'Edit Tangki / FT'; document.getElementById('tankCodeRow').classList.remove('hidden'); document.getElementById('tankCodeVal').textContent = t.scanCode ? fmtCode(t.scanCode) : '(dibuat saat cetak)'; setFormModal('tankForm', true);
@@ -2625,6 +2647,7 @@ function tankGroups() {
       return out;
     }
 function renderMaster() {
+  loadLedger();
       const adm = isAdminAcc(), canTank = adm;
       { const ue = document.getElementById('appBaseUrl'); if (ue && document.activeElement !== ue) ue.value = getAppBaseUrl(); }
       document.getElementById('masterAccountsCount').textContent = state.accounts.length;
@@ -2640,13 +2663,13 @@ function renderMaster() {
       const countEl = document.getElementById('masterUnitsCount');
       if (countEl) countEl.textContent = state.units.length;
       document.getElementById('masterUnitsBody').innerHTML = state.units.map(u => `<tr><td class="font-mono text-sky-300">${esc(u.code)}</td><td>${esc(u.name)}</td><td>${esc(u.category || '-')}</td><td>${esc(u.brand || '-')}</td><td class="font-mono text-slate-300">${esc(u.vraYonyou || '-')}</td><td class="whitespace-nowrap">${adm ? `<button data-id="${esc(u.code)}" onclick="editUnit(this.dataset.id)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px]">Edit</button> <button data-id="${esc(u.code)}" onclick="deleteUnit(this.dataset.id)" class="px-2 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-[10px]">Hapus</button>` : ''}</td></tr>`).join('');
-      document.getElementById('masterTanksBody').innerHTML = tankGroups().map(t => t.hdr ? `<tr><td colspan="8" class="bg-slate-900 text-sky-300 font-bold text-[11px] py-1.5">${esc(t.hdr)}</td></tr>` : `<tr><td><div class="font-mono text-white">${esc(t.id)}</div><div class="text-[10px] text-slate-400">${esc(t.name || '')}</div><div class="text-[10px] text-amber-300">${esc(tankMats(t).map(m => m + " " + Number(matStock(t, m)).toLocaleString("id-ID")).join(" · "))}</div><div class="text-[10px] text-slate-500">Petugas: ${esc((t.fuelmanIds || []).map(id => (state.accounts.find(a => a.id === id) || {}).name || id).join(', ') || '-')}</div></td><td>${esc(t.category)}</td><td>${esc((t.areas || []).join(', ') || t.zone || '-')}</td><td class="text-right font-mono">${Number(t.capacity || 0).toLocaleString('id-ID')}</td><td class="text-right font-mono text-emerald-400">${Number(t.stock || 0).toLocaleString('id-ID')}L</td><td>${esc(t.driver || '-')}<div class="text-[10px] text-slate-400">${esc(t.driverPhone || '')}</div></td><td class="font-mono text-slate-300">${esc(t.lastSeal || '-')}</td><td class="whitespace-nowrap">${canTank ? `<button data-id="${esc(t.id)}" onclick="printTankLabels([this.dataset.id])" title="Cetak label barcode" class="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-[10px]">QR</button> <button data-id="${esc(t.id)}" onclick="editTank(this.dataset.id)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px]">Edit</button> <button data-id="${esc(t.id)}" onclick="deleteTank(this.dataset.id)" class="px-2 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-[10px]">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="py-4 text-center text-slate-500">Belum ada tangki / FT. Tambahkan lewat form di atas.</td></tr>';
+      document.getElementById('masterTanksBody').innerHTML = tankGroups().map(t => t.hdr ? `<tr><td colspan="8" class="bg-slate-900 text-sky-300 font-bold text-[11px] py-1.5">${esc(t.hdr)}</td></tr>` : `<tr><td><div class="font-mono text-white">${esc(t.id)}</div><div class="text-[10px] text-slate-400">${esc(t.name || '')}</div><div class="text-[10px] text-amber-300">${esc(tankMats(t).map(m => m + " " + Number(matStock(t, m)).toLocaleString("id-ID")).join(" · "))}</div><div class="text-[10px] text-slate-500">Petugas: ${esc((t.fuelmanIds || []).map(id => (state.accounts.find(a => a.id === id) || {}).name || id).join(', ') || '-')}</div></td><td>${esc(t.category)}</td><td>${esc((t.areas || []).join(', ') || t.zone || '-')}</td><td class="text-right font-mono">${Number(t.capacity || 0).toLocaleString('id-ID')}</td><td class="text-right font-mono text-emerald-400">${Number(tankStock(t) || 0).toLocaleString('id-ID')}L</td><td>${esc(t.driver || '-')}<div class="text-[10px] text-slate-400">${esc(t.driverPhone || '')}</div></td><td class="font-mono text-slate-300">${esc(t.lastSeal || '-')}</td><td class="whitespace-nowrap">${canTank ? `<button data-id="${esc(t.id)}" onclick="printTankLabels([this.dataset.id])" title="Cetak label barcode" class="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-[10px]">QR</button> <button data-id="${esc(t.id)}" onclick="editTank(this.dataset.id)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px]">Edit</button> <button data-id="${esc(t.id)}" onclick="deleteTank(this.dataset.id)" class="px-2 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-[10px]">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="py-4 text-center text-slate-500">Belum ada tangki / FT. Tambahkan lewat form di atas.</td></tr>';
     }
     let roleSelectReady = false;
     function populateRoleSelectOnce() { if (!roleSelectReady) { populateRoleSelect(); roleSelectReady = true; } }
 
     function renderDashboard() {
-      const totalStock = state.tanks.reduce((s, t) => s + t.stock, 0);
+      const totalStock = state.tanks.reduce((s, t) => s + tankStock(t), 0);
       const totalOut = state.transactions.reduce((s, t) => s + (t.litersOut || 0), 0);
       const drafts = state.requests.filter(r => r.status === 'DRAFT').length;
       const pending = state.requests.filter(r => r.status === 'PENDING_APPROVAL').length;
@@ -2935,6 +2958,7 @@ function renderMaster() {
 
 
 function renderAll() {
+  loadLedger();
       if (CLOUD && !getActiveAccount()) return;
       renderHeaderAndRequestInfo();
       renderRequestsTable();
