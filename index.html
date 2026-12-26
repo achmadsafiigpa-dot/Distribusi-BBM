@@ -385,7 +385,7 @@
         <section id="tab-gi" class="tab-panel hidden space-y-3">
             <details class="panel rounded-xl p-3 mb-3 text-[11px]" ontoggle="if (this.open) { miTanks(); miShow(miMode); }">
               <summary class="cursor-pointer text-sm font-bold text-white">✍️ Input Manual Transaksi</summary>
-              <div class="flex flex-wrap items-center gap-2 mt-2"><b>Isi per tangki:</b><select id="miTank" onchange="miPickTank()" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono"></select></div>
+              <div class="flex flex-wrap items-center gap-2 mt-2"><b>Tanggal:</b><input type="date" id="miDay" class="bg-slate-950 border border-slate-700 rounded px-2 py-1" /><b>Isi per tangki:</b><input id="miTank" list="miTankList" onchange="miPickTank()" placeholder="Semua tangki (ketik / pilih)" class="w-56 bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /><datalist id="miTankList"></datalist><datalist id="miUnitList"></datalist></div>
               <div id="miTankInfo" class="mt-2"></div>
               <div class="flex gap-2 my-2">
                 <button id="miTab-IN" onclick="miShow('IN')" class="px-4 py-1.5 rounded font-bold border">⬇ IN (Terima)</button>
@@ -2050,9 +2050,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     // ===== Input manual transaksi oleh Admin WH =====
     const MI = {
-      IN: { date: 'Tanggal', time: 'Jam', tank: 'Tangki Penerima', mat: 'Material', liters: 'Liter', unit: 'Sumber / Supplier', mt: 'No. Dokumen' },
-      OUT: { date: 'Tanggal', time: 'Jam', tank: 'Tangki', mat: 'Material', liters: 'Liter', unit: 'Unit / Alat', hm: 'HM/KM', zone: 'Lokasi', fuelman: 'Fuelman', mt: 'No. MT', gi: 'No. GI' },
-      TRANSFER: { date: 'Tanggal', time: 'Jam', tank: 'Tangki ASAL', dest: 'Tangki TUJUAN', mat: 'Material', liters: 'Liter', fuelman: 'Petugas', mt: 'No. Dokumen' }
+      IN: { time: 'Jam', tank: 'Tangki Penerima', mat: 'Material', liters: 'Liter', unit: 'Sumber / Supplier', mt: 'No. Dokumen' },
+      OUT: { time: 'Jam', tank: 'Tangki', mat: 'Material', liters: 'Liter', unit: 'Unit / Alat', hm: 'HM/KM', zone: 'Lokasi', fuelman: 'Fuelman', mt: 'No. MT', gi: 'No. GI' },
+      TRANSFER: { time: 'Jam', tank: 'Tangki ASAL', dest: 'Tangki TUJUAN', mat: 'Material', liters: 'Liter', fuelman: 'Petugas', mt: 'No. Dokumen' }
     };
     const MI_INFO = { IN: ['#047857', 'BBM MASUK ke tangki (dari supplier). Stok bertambah.'], OUT: ['#c2410c', 'BBM KELUAR ke unit/alat. Stok berkurang dan dihitung konsumsi.'], TRANSFER: ['#4338ca', 'Pindah antar tangki. Asal berkurang, tujuan bertambah, TIDAK dihitung konsumsi.'] };
     let miMode = 'OUT';
@@ -2060,14 +2060,18 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     let miTankId = '';
     const miKeys = () => Object.keys(MI[miMode]).filter(k => !(miTankId && k === 'tank'));
     function miTanks() {
-      const el = document.getElementById('miTank');
-      el.innerHTML = '<option value="">Semua tangki (isi kolom Tangki)</option>' + state.tanks.map(t => t.id).sort().map(id => `<option>${esc(id)}</option>`).join('');
-      el.value = miTankId; miInfo();
+      const opt = (v, label) => `<option value="${esc(v)}">${esc(label || '')}</option>`;
+      document.getElementById('miTankList').innerHTML = state.tanks.map(t => t.id).sort().map(id => opt(id)).join('');
+      document.getElementById('miUnitList').innerHTML = state.units.map(u => opt(u.code, u.name)).join('');
+      const day = document.getElementById('miDay'); day.max = getTodayISO(); if (!day.value) day.value = getTodayISO();
+      document.getElementById('miTank').value = miTankId; miInfo();
     }
     function miPickTank() {
-      const el = document.getElementById('miTank'), bodies = [...document.querySelectorAll('#miForms tbody')];
-      if (bodies.some(b => [...b.querySelectorAll('input')].some(i => i.value.trim())) && !confirm('Ganti tangki akan menghapus isian yang belum disimpan. Lanjutkan?')) return el.value = miTankId;
-      miTankId = el.value; bodies.forEach(b => b.innerHTML = ''); miShow(miMode); miInfo();
+      const el = document.getElementById('miTank'), bodies = [...document.querySelectorAll('#miForms tbody')], id = el.value.trim().toUpperCase();
+      if (id && !state.tanks.some(t => t.id === id)) { el.value = miTankId; return showToast(`Tangki ${id} tidak ada`, 'warn'); }
+      if (id === miTankId) return el.value = id;
+      if (bodies.some(b => [...b.querySelectorAll('input,select')].some(i => i.value.trim())) && !confirm('Ganti tangki akan menghapus isian yang belum disimpan. Lanjutkan?')) return el.value = miTankId;
+      el.value = miTankId = id; bodies.forEach(b => b.innerHTML = ''); miShow(miMode); miInfo();
     }
     function miInfo() {
       const box = document.getElementById('miTankInfo'), t = state.tanks.find(x => x.id === miTankId);
@@ -2095,16 +2099,25 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       [...miBody().rows].forEach(r => r.cells[col].style.display = miTankId ? 'none' : '');
     }
     function miAdd(n) {
-      miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miTankId && k === 'tank' ? 'style="display:none"' : ''}><input data-k="${k}" class="${k === 'unit' || k === 'date' ? 'w-28' : 'w-24'} bg-slate-950 border border-slate-700 rounded px-1 py-1" /></td>`).join('')}</tr>`.repeat(n));
+      const css = 'bg-slate-950 border border-slate-700 rounded px-1 py-1';
+      const mats = [...new Set(state.tanks.flatMap(tankMats))].sort();
+      const field = k => k === 'mat' ? `<select data-k="mat" class="${css}"><option value=""></option>${mats.map(m => `<option>${esc(m)}</option>`).join('')}</select>`
+        : `<input data-k="${k}" ${k === 'time' ? 'type="time"' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' && miMode === 'OUT' ? 'list="miUnitList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
+      miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miTankId && k === 'tank' ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}</tr>`.repeat(n));
     }
     function miPaste(e) {
       const text = e.clipboardData.getData('text'), el = e.target.closest('[data-k]');
       if (!el || !text.includes('\t')) return;
       e.preventDefault();
       const data = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+      if (el.dataset.k === Object.keys(MI[miMode]).find(k => !(miTankId && k === 'tank')) && miDate((data[0][0] || '').trim())) {
+        const days = new Set(data.map(r => miDate(r[0].trim())));
+        if (days.size > 1) return document.getElementById('miMsg').textContent = 'Paste dibatalkan: input satu tanggal saja per simpan.';
+        document.getElementById('miDay').value = [...days][0]; data.forEach(r => r.shift());
+      }
       const keys = miKeys(), body = miBody(), r0 = el.closest('tr').sectionRowIndex, c0 = keys.indexOf(el.dataset.k);
       if (r0 + data.length > body.rows.length) miAdd(r0 + data.length - body.rows.length);
-      data.forEach((row, i) => row.forEach((v, j) => { const f = body.rows[r0 + i].querySelector(`[data-k="${keys[c0 + j]}"]`); if (f) f.value = v.trim(); }));
+      data.forEach((row, i) => row.forEach((v, j) => { const f = body.rows[r0 + i].querySelector(`[data-k="${keys[c0 + j]}"]`); if (!f) return; const x = v.trim(); f.value = f.type === 'time' ? x.replace('.', ':').replace(/^(\d):/, '0$1:').slice(0, 5) : f.tagName === 'SELECT' ? x.toUpperCase() : x; }));
     }
     const miNum = v => Number(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v) ? v.replace(/\./g, '').replace(',', '.') : v.replace(',', '.'));
     function miDate(v) {
@@ -2121,7 +2134,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const r = { type: mode, dest: '', unit: '', hm: '', zone: '', fuelman: '', mt: '', gi: '' }; Object.keys(MI[mode]).forEach(k => r[k] = tr.querySelector(`[data-k="${k}"]`).value.trim());
         if (!Object.keys(MI[mode]).some(k => r[k])) return;
         if (miTankId) { r.tank = miTankId; const tm = state.tanks.find(t => t.id === miTankId); if (!r.mat && tm && tankMats(tm).length === 1) r.mat = tankMats(tm)[0]; }
-        const date = miDate(r.date), liters = miNum(r.liters), mat = r.mat.toUpperCase();
+        const date = miDate(document.getElementById('miDay').value), liters = miNum(r.liters), mat = r.mat.toUpperCase();
         const tank = state.tanks.find(t => t.id === r.tank.toUpperCase()), dest = state.tanks.find(t => t.id === r.dest.toUpperCase());
         const bad = [];
         if (!date) bad.push('tanggal');
@@ -2131,6 +2144,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         if (!(liters > 0)) bad.push('liter');
         if (r.type === 'TRANSFER' && (!dest || dest === tank)) bad.push('tangki tujuan');
         if (r.type !== 'TRANSFER' && !r.unit) bad.push('unit/sumber');
+        if (r.type === 'OUT' && r.unit && state.units.length && !state.units.some(u => u.code.toUpperCase() === r.unit.toUpperCase())) bad.push('unit (tidak ada di Master Unit)');
         if (r.type !== 'TRANSFER' && (state.tanks.some(t => t.id === r.unit.toUpperCase()) || /DISTRIBUSI|TRANSFER|MUTASI/i.test(r.unit))) bad.push('unit/sumber (antar tangki pakai form TRANSFER)');
         if (bad.length) errors.push(`Baris ${i + 1}: cek ${bad.join(', ')}`);
         else { items.push({ r, date, liters, mat, tank, dest, no: i + 1 }); used.push(tr); }
@@ -2160,7 +2174,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           if (d > 0 && t.capacity && tankStock(t) + d > t.capacity) warn.push(`${t.id}: melebihi kapasitas`);
         });
         msg.textContent = '';
-        if (!confirm(`Simpan ${items.length} baris ${mode}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
+        if (!confirm(`Simpan ${items.length} baris ${mode} tanggal ${items[0].date}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
         rows.forEach(tx => state.transactions.unshift(tx));
         Object.values(net).forEach(({ t, mat, d }) => {
           if (!ledger) return adjustMat(t, mat, d);
