@@ -277,6 +277,14 @@
               </table>
             </div>
           </div>
+
+          <div id="quotaPanel" class="hidden panel rounded-xl p-2.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold text-white">Kuota Pertamax per Unit</div>
+              <input type="month" id="quotaMonth" aria-label="Bulan kuota" onchange="renderQuotaPanel()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px]" />
+            </div>
+            <div class="overflow-x-auto max-h-64"><table class="w-full tbl text-left"><thead><tr><th>Kode</th><th>Nama Unit</th><th class="text-right">Kuota/bulan</th><th class="text-right">Terpakai</th><th class="text-right">Sisa</th></tr></thead><tbody id="quotaBody"></tbody></table></div>
+          </div>
         </section>
 
         <!-- SECTION 2: APPROVAL MANAGER -->
@@ -537,6 +545,7 @@
                 <input type="text" id="unitCategory" placeholder="Jenis Alat Berat" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <input type="text" id="unitBrand" placeholder="Brand" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <input type="text" id="unitVra" placeholder="VRA Yonyou (opsional)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
+                <input type="number" id="unitQuota" min="0" step="0.5" placeholder="Kuota Pertamax L/bulan" aria-label="Kuota Pertamax liter per bulan" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <button type="submit" id="unitSubmitBtn" class="col-span-1 sm:col-span-3 py-1.5 rounded-lg bg-emerald-600 font-semibold text-white">Simpan unit</button>
                 <button type="button" onclick="closeUnitForm()" class="col-span-1 sm:col-span-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700">Batal</button>
               </form>
@@ -544,7 +553,7 @@
               </div>
               <div id="importUnitsSummary" class="hidden rounded-lg px-2.5 py-1.5 bg-emerald-950/60 border border-emerald-700/50 text-[11px] text-emerald-200"></div>
               <div class="overflow-x-auto max-h-56">
-                <table class="w-full tbl text-left"><thead><tr><th>Kode</th><th>Nama</th><th>Jenis Alat Berat</th><th>Brand</th><th>VRA Yonyou</th><th></th></tr></thead><tbody id="masterUnitsBody"></tbody></table>
+                <table class="w-full tbl text-left"><thead><tr><th>Kode</th><th>Nama</th><th>Jenis Alat Berat</th><th>Brand</th><th>VRA Yonyou</th><th>Kuota Pertamax</th><th></th></tr></thead><tbody id="masterUnitsBody"></tbody></table>
               </div>
             </div>
 
@@ -799,6 +808,13 @@
 
       <form id="modalRequestForm" class="space-y-4 text-xs">
         <input type="hidden" id="editingDraftId" />
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="modalReqFuel" class="text-slate-400">Jenis BBM</label>
+          <select id="modalReqFuel" onchange="onFuelTypeChange()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-semibold">
+            <option value="SOLAR">Solar (reguler)</option><option value="PERTAMAX">Pertamax (kuota khusus)</option>
+          </select>
+          <span id="pxHint" class="hidden text-amber-300">Hanya unit yang punya kuota. Diisi di Fuel Station, sisa kuota dihitung per bulan.</span>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="text-slate-400 block mb-1">Tanggal Request (Anti Back-Date)</label>
@@ -1228,6 +1244,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         document.getElementById('modalReqDate').value = req.date < getTodayISO() ? getTodayISO() : req.date;
         document.getElementById('modalReqTime').value = req.time;
         document.getElementById('modalReqPhone').value = req.phone;
+        setModalFuel(req.fuelType);
         req.lines.forEach(l => addModalLine(l));
       } else {
         document.getElementById('reqModalTitle').textContent = 'New Request BBM';
@@ -1235,6 +1252,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         document.getElementById('modalReqDate').value = getTodayISO();
         document.getElementById('modalReqTime').value = '07:30';
         document.getElementById('modalReqPhone').value = '';
+        setModalFuel('SOLAR');
         addModalLine();
       }
       validateBackDate();
@@ -1263,10 +1281,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           <input type="text" value="${displayLabel}" placeholder="Ketik kode/nama unit..." autocomplete="off"
             onfocus="openUnitDropdown(this)" oninput="filterUnitDropdown(this)" onblur="const el=this;setTimeout(()=>{closeUnitDropdown(el);resolveUnitInput(el)},180)"
             class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 unit-input font-mono" data-code="${unitObj ? esc(unitObj.code) : ''}" required />
+          <div class="quota-info hidden text-[10px] mt-1"></div>
           <div class="unit-dropdown hidden absolute left-1.5 right-1.5 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl bg-slate-900 border border-sky-500/50 shadow-2xl"></div>
         </td>
         <td class="p-1.5"><input type="text" value="${operatorVal}" placeholder="Nama operator" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-operator" required /></td>
-        <td class="p-1.5"><input type="number" step="0.5" min="1" value="${line.liters || 200}" oninput="recalcModalTotal()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-liters" required /></td>
+        <td class="p-1.5"><input type="number" step="0.5" min="1" value="${line.liters || (modalFuel() === 'PERTAMAX' ? 5 : 200)}" oninput="recalcModalTotal()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-liters" required /></td>
         <td class="p-1.5">
           <select onchange="onLineModeChange(this)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 line-mode">
             <option value="Mobile" ${mode === 'Mobile' ? 'selected' : ''}>Mobile</option>
@@ -1283,6 +1302,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         <td class="p-1.5 text-center"><button type="button" onclick="this.closest('tr').remove();recalcModalTotal()" class="text-rose-400 hover:text-rose-300 font-bold">✕</button></td>
       `;
       tbody.appendChild(tr);
+      if (modalFuel() === 'PERTAMAX') lockStationLine(tr);
       recalcModalTotal();
     }
 
@@ -1298,6 +1318,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     // Unit hanya boleh yang terdaftar di Master DB: cocokkan teks yang diketik ke satu unit, selain itu tandai merah.
     function resolveUnitInput(input) {
+      setTimeout(updateQuotaInfo, 0);
       if (!input.isConnected) return;
       const txt = input.value.trim();
       let unit = state.units.find(u => u.code === input.dataset.code);
@@ -1334,7 +1355,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     function renderUnitDropdown(input, query) {
       const q = (query || '').trim().toLowerCase();
-      const matches = state.units.filter(u => `${u.code} ${u.name} ${u.category || ''} ${u.brand || ''} ${u.vraYonyou || ''}`.toLowerCase().includes(q));
+      const matches = state.units.filter(u => modalFuel() !== 'PERTAMAX' || Number(u.fuelQuota) > 0).filter(u => `${u.code} ${u.name} ${u.category || ''} ${u.brand || ''} ${u.vraYonyou || ''}`.toLowerCase().includes(q));
       const dd = input.nextElementSibling;
       dd.innerHTML = matches.length ? matches.map(u => `
         <button type="button" onmousedown="selectUnitOption(this, '${u.code}', '${u.name.replace(/'/g,"\\'")}', '${(u.brand || '').replace(/'/g,"\\'")}')"
@@ -1355,11 +1376,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function recalcModalTotal() {
       const total = [...document.querySelectorAll('.modal-line')].reduce((s, tr) => s + ((tr.querySelector('.unit-input')?.value || '').trim() ? (parseFloat(tr.querySelector('.line-liters')?.value) || 0) : 0), 0);
       document.getElementById('modalTotalLiters').textContent = `${total.toLocaleString('id-ID')} L`;
+      updateQuotaInfo();
     }
 
     // Prev-Day Checklist
     function openPrevDayModal() {
-      const prev = state.requests.filter(r => r.status !== 'DRAFT')[0];
+      const prev = state.requests.filter(r => r.status !== 'DRAFT' && isPx(r) === (modalFuel() === 'PERTAMAX'))[0];
       const list = document.getElementById('prevDayList');
       if (!prev || !prev.lines.length) {
         list.innerHTML = `<div class="text-slate-500 py-4 text-center">Belum ada data request hari sebelumnya.</div>`;
@@ -1441,6 +1463,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       }).filter(l => l.unitCode && l.liters > 0);
 
       if (!lines.length) return showToast('Tambahkan minimal 1 baris unit yang valid', 'warn');
+      const fuelType = modalFuel();
+      if (fuelType === 'PERTAMAX') {
+        lines.forEach(l => { l.mode = 'Station'; l.location = 'Fuel Station'; l.assignedTank = ''; });
+        const err = quotaError(lines, date, document.getElementById('editingDraftId').value);
+        if (err && actionType === 'SUBMIT') return showToast(err, 'error');
+      }
 
       const acc = getActiveAccount();
       const editingId = document.getElementById('editingDraftId').value;
@@ -1454,7 +1482,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           state.requests[idx] = {
             ...state.requests[idx],
             id: savedDocId,
-            date, time, phone,
+            date, time, phone, fuelType,
             requestorId: acc.id, requestorName: acc.name, division: acc.division, manager: acc.manager,
             status: isSubmit ? 'PENDING_APPROVAL' : 'DRAFT',
             lines
@@ -1464,7 +1492,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         savedDocId = isSubmit ? await nextDocNo(date) : `DRAFT-${Date.now().toString().slice(-5)}`;
         state.requests.unshift({
           id: savedDocId,
-          date, time, phone,
+          date, time, phone, fuelType,
           requestorId: acc.id, requestorName: acc.name, division: acc.division, manager: acc.manager,
           status: isSubmit ? 'PENDING_APPROVAL' : 'DRAFT',
           yonyouDoc: '', createdAt: new Date().toISOString(),
@@ -1485,7 +1513,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function openDetailModal(id) {
       const r = state.requests.find(x => x.id === id);
       if (!r) return;
-      document.getElementById('detailTitle').textContent = `${r.id} — ${r.status}`;
+      document.getElementById('detailTitle').textContent = `${r.id} — ${r.status}${isPx(r) ? ' — Pertamax' : ''}`;
       document.getElementById('detailMeta').textContent = `${r.date} ${r.time} | ${r.division} (${r.requestorName}) | Mgr: ${r.manager} | HP: ${r.phone} | Yonyou: ${r.yonyouDoc || '-'}`;
       document.getElementById('detailBody').innerHTML = r.lines.map(l => `
         <tr>
@@ -1555,7 +1583,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const summary = `<span class="font-mono text-slate-200">(${shownCodes}${moreLabel})</span> <button type="button" onclick="openDetailModal('${esc(r.id)}')" class="ml-1 text-[10px] text-sky-400 hover:text-sky-300 underline">see more</button>`;
         return `
           <tr>
-            <td class="py-2 px-2 font-mono font-semibold text-white">${esc(r.id)}</td>
+            <td class="py-2 px-2 font-mono font-semibold text-white">${esc(r.id)}${pxBadge(r)}</td>
             <td class="py-2 px-2">${esc(r.date)} ${esc(r.time)}</td>
             <td class="py-2 px-2"><div class="font-semibold text-white">${esc(r.requestorName)}</div><div class="text-[10px] text-sky-300">${esc(r.division)}</div></td>
             <td class="py-2 px-2 text-amber-300">${esc(r.manager)}</td>
@@ -1595,7 +1623,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         }).join(', ');
         return `
           <tr>
-            <td class="py-2 px-2 font-mono text-white">${esc(r.id)}</td>
+            <td class="py-2 px-2 font-mono text-white">${esc(r.id)}${pxBadge(r)}</td>
             <td class="py-2 px-2">${esc(r.division)} — <b>${esc(r.requestorName)}</b></td>
             <td class="py-2 px-2 text-amber-300">${esc(r.manager)}</td>
             <td class="py-2 px-2">${unitSummary}${rejCount ? ` <span class="chip bg-rose-500/15 text-rose-300 border border-rose-500/30 ml-1">${rejCount} ditolak</span>` : ''}</td>
@@ -1618,6 +1646,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (r && !myApproval(r, getActiveAccount())) return showToast('Request ini milik manager divisi lain', 'error');
       if (!r || ['APPROVED', 'REJECTED', 'YONYOU_LINKED'].includes(r.status)) {
         return showToast('Keputusan sudah final dan tidak dapat diubah', 'warn');
+      }
+      if (status === 'APPROVED' && isPx(r)) {
+        const err = quotaError(r.lines.map(l => ({ unitCode: l.unitCode, liters: l.liters })), r.date, r.id);
+        if (err) return showToast(err, 'error');
       }
       r.status = status; r.decidedBy = getActiveAccount().name; r.decidedAt = new Date().toISOString();
       r.lines.forEach(l => {
@@ -1706,6 +1738,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (['APPROVED', 'REJECTED', 'YONYOU_LINKED'].includes(r.status)) {
         closeApprovalModal();
         return showToast('Keputusan sudah final dan tidak dapat diubah', 'warn');
+      }
+      if (isPx(r)) {
+        const draft = [...document.querySelectorAll('#apprLinesBody .appr-line')].map(tr => {
+          const l = r.lines[+tr.dataset.idx], rej = tr.querySelector('.appr-status').value === 'REJECTED';
+          return { unitCode: l.unitCode, liters: rej ? 0 : (parseFloat(tr.querySelector('.appr-liters').value) || 0), max: l.liters };
+        });
+        if (draft.some(d => d.liters > d.max)) return showToast('Liter Pertamax yang disetujui tidak boleh melebihi yang diminta', 'error');
+        const err = quotaError(draft, r.date, r.id);
+        if (err) return showToast(err, 'error');
       }
       let anyApproved = false;
       document.querySelectorAll('#apprLinesBody .appr-line').forEach(tr => {
@@ -1812,6 +1853,71 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const r = state.requests.find(x => x.id === id); if (denyKtu(r)) return;
       r.yonyouDoc = doc; r.status = 'YONYOU_LINKED'; r.yonyouBy = getActiveAccount().name; r.yonyouAt = new Date().toISOString();
       saveState(); renderAll(); showToast(`Yonyou ${doc} tersimpan`, 'success');
+    }
+
+// ===== Pertamax: kuota bulanan per unit =====
+    const isPx = r => !!r && r.fuelType === 'PERTAMAX';
+    const pxBadge = r => isPx(r) ? ' <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-sans">Pertamax</span>' : '';
+    const quotaOf = code => Number((state.units.find(u => u.code === code) || {}).fuelQuota) || 0;
+    const round2 = n => Math.round(n * 100) / 100;
+    // Draft dan yang ditolak tidak memotong kuota. Pending memakai liter diminta, sesudah approval memakai liter disetujui.
+    function quotaUsed(code, month, excludeId) {
+      return round2(state.requests.filter(r => isPx(r) && r.id !== excludeId && !['DRAFT', 'REJECTED'].includes(r.status) && String(r.date).startsWith(month))
+        .reduce((a, r) => a + r.lines.filter(l => l.unitCode === code).reduce((b, l) => b + approvedOf(l), 0), 0));
+    }
+    function quotaError(lines, date, excludeId) {
+      const month = String(date).slice(0, 7), want = {};
+      lines.forEach(l => { want[l.unitCode] = (want[l.unitCode] || 0) + approvedOf(l); });
+      for (const [code, liters] of Object.entries(want)) {
+        if (liters <= 0) continue;
+        const q = quotaOf(code);
+        if (!q) return `${code} belum punya kuota Pertamax. Minta Admin mengisinya di Master Unit.`;
+        const left = round2(q - quotaUsed(code, month, excludeId));
+        if (liters > left + 0.001) return `Kuota Pertamax ${code} tidak cukup: diajukan ${round2(liters)} L, sisa ${Math.max(0, left)} L dari ${q} L.`;
+      }
+      return '';
+    }
+    const modalFuel = () => document.getElementById('modalReqFuel').value;
+    function setModalFuel(v) {
+      document.getElementById('modalReqFuel').value = v === 'PERTAMAX' ? 'PERTAMAX' : 'SOLAR';
+      document.getElementById('pxHint').classList.toggle('hidden', v !== 'PERTAMAX');
+    }
+    function onFuelTypeChange() {
+      setModalFuel(modalFuel());
+      document.getElementById('modalLinesBody').innerHTML = '';
+      addModalLine();
+    }
+    function lockStationLine(tr) {
+      const mode = tr.querySelector('.line-mode'), loc = tr.querySelector('.line-loc');
+      mode.value = 'Station'; loc.value = 'Fuel Station';
+      mode.disabled = loc.disabled = true;
+    }
+    function updateQuotaInfo() {
+      const px = modalFuel() === 'PERTAMAX';
+      const month = (document.getElementById('modalReqDate').value || getTodayISO()).slice(0, 7);
+      const editing = document.getElementById('editingDraftId').value;
+      const sum = {};
+      document.querySelectorAll('.modal-line').forEach(tr => {
+        const box = tr.querySelector('.quota-info'), code = tr.querySelector('.unit-input').dataset.code;
+        box.classList.toggle('hidden', !px || !code);
+        if (!px || !code) return;
+        sum[code] = (sum[code] || 0) + (parseFloat(tr.querySelector('.line-liters').value) || 0);
+        const q = quotaOf(code), left = round2(q - quotaUsed(code, month, editing) - sum[code]);
+        box.textContent = !q ? 'Belum ada kuota' : left < 0 ? `Melebihi kuota ${round2(-left)} L (kuota ${q} L)` : `Sisa setelah ini ${left} dari ${q} L`;
+        box.className = `quota-info text-[10px] mt-1 ${!q || left < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      });
+    }
+    function renderQuotaPanel() {
+      const panel = document.getElementById('quotaPanel'); if (!panel) return;
+      const units = state.units.filter(u => Number(u.fuelQuota) > 0);
+      panel.classList.toggle('hidden', !units.length);
+      const inp = document.getElementById('quotaMonth');
+      if (!inp.value) inp.value = getTodayISO().slice(0, 7);
+      document.getElementById('quotaBody').innerHTML = units.map(u => {
+        const q = Number(u.fuelQuota), used = quotaUsed(u.code, inp.value), left = round2(q - used);
+        const color = left <= 0 ? 'text-rose-400' : left <= q * 0.2 ? 'text-amber-300' : 'text-emerald-400';
+        return `<tr><td class="font-mono text-sky-300">${esc(u.code)}</td><td>${esc(u.name)}</td><td class="text-right font-mono">${q} L</td><td class="text-right font-mono">${used} L</td><td class="text-right font-mono ${color}">${left} L</td></tr>`;
+      }).join('');
     }
 
 // ===== Rute & Perintah Kerja Fuel Truck =====
@@ -2016,7 +2122,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const appL = r.lines.reduce((a, l) => a + approvedOf(l), 0);
         const linked = r.status === 'YONYOU_LINKED';
         return `<tr>
-          <td class="py-2 px-2 font-mono font-semibold text-white">${esc(r.id)}</td>
+          <td class="py-2 px-2 font-mono font-semibold text-white">${esc(r.id)}${pxBadge(r)}</td>
           <td class="py-2 px-2">${esc(r.date)} ${esc(r.time)}</td>
           <td class="py-2 px-2"><div class="font-semibold text-white">${esc(r.requestorName)}</div><div class="text-[10px] text-sky-300">${esc(r.division)}</div></td>
           <td class="py-2 px-2 font-mono">${esc(r.lines.filter(l => approvedOf(l) > 0).map(l => l.unitCode).join(', '))}</td>
@@ -2025,7 +2131,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] ${linked ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-sky-500/15 text-sky-300 border-sky-500/30'}">${linked ? 'SUDAH YONYOU' : 'BELUM YONYOU'}</span></td>
           <td class="py-2 px-2 text-right whitespace-nowrap space-x-1">
             <button ${canKtu ? '' : 'disabled'} data-id="${esc(r.id)}" onclick="openYonyouModal(this.dataset.id)" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] disabled:opacity-40">${linked ? 'Ubah Yonyou' : 'Input Yonyou'}</button>
-            <button ${canKtu && linked ? '' : 'disabled'} data-id="${esc(r.id)}" onclick="printBps(this.dataset.id)" title="${linked ? 'Cetak Bukti Permintaan Solar' : 'Input nomor Yonyou dulu'}" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px] disabled:opacity-40">🖨 Cetak BPS</button>
+            <button ${canKtu && linked ? '' : 'disabled'} data-id="${esc(r.id)}" onclick="printBps(this.dataset.id)" title="${linked ? 'Cetak Bukti Permintaan BBM' : 'Input nomor Yonyou dulu'}" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px] disabled:opacity-40">🖨 Cetak BPS</button>
           </td></tr>`;
       }).join('') || '<tr><td colspan="8" class="py-5 text-center text-slate-500">Belum ada request yang disetujui manager</td></tr>';
     }
@@ -2040,7 +2146,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         return `<tr><td>${i + 1}</td><td>${esc(l.unitCode)}</td><td>${esc(u ? u.name : '')}</td><td>${esc(l.operator || '-')}</td><td>${esc(l.mode)}</td><td>${esc(l.location)}</td><td>${esc(l.blockLc || '-')} / ${esc(l.paddock || '-')}</td><td class="r">${Number(l.liters) || 0}</td><td class="r">${approvedOf(l)}</td><td>${esc(l.yonyouDoc || r.yonyouDoc)}</td></tr>`;
       }).join('');
       const fmt = iso => iso ? new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
-      openPrintWindow('BPS ' + r.id, `<div class="hd"><div><h1>BUKTI PERMINTAAN SOLAR (BPS)</h1><h2>${esc(COMPANY.name)}</h2></div><div class="r">No. Dokumen: <b>${esc(r.id)}</b><br>No. Yonyou: <b>${esc(r.yonyouDoc)}</b>${(() => { const g = state.transactions.filter(t => isIssueTx(t) && t.giNo && txReqId(t) === r.id).map(t => t.giNo); return g.length ? `<br>No. GI: <b>${esc(g.join(', '))}</b>` : ''; })()}</div></div>
+      openPrintWindow('BPS ' + r.id, `<div class="hd"><div><h1>${isPx(r) ? 'BUKTI PERMINTAAN PERTAMAX' : 'BUKTI PERMINTAAN SOLAR (BPS)'}</h1><h2>${esc(COMPANY.name)}</h2></div><div class="r">No. Dokumen: <b>${esc(r.id)}</b><br>No. Yonyou: <b>${esc(r.yonyouDoc)}</b>${(() => { const g = state.transactions.filter(t => isIssueTx(t) && t.giNo && txReqId(t) === r.id).map(t => t.giNo); return g.length ? `<br>No. GI: <b>${esc(g.join(', '))}</b>` : ''; })()}</div></div>
         <table class="meta"><tr><td>Tanggal / jam pengisian</td><td>: ${esc(r.date)} / ${esc(r.time)}</td><td>Divisi</td><td>: ${esc(r.division)}</td></tr>
         <tr><td>Pemohon</td><td>: ${esc(r.requestorName)} (${esc(r.phone)})</td><td>Manager</td><td>: ${esc(r.manager)}</td></tr></table>
         <table><thead><tr><th>No</th><th>Kode Unit</th><th>Nama Unit</th><th>Operator</th><th>Mode</th><th>Lokasi</th><th>LC / Paddock</th><th>Diminta (L)</th><th>Disetujui (L)</th><th>No. Yonyou</th></tr></thead>
@@ -2341,7 +2447,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function lineEligible(r, l, idx, tank) {
       if (r.status !== 'YONYOU_LINKED' || approvedOf(l) <= 0) return false;
       if (tank.category === 'mobile_ft') return l.mode === 'Mobile' && scheduledKeys(r.date).get(lineKey(r.id, idx)) === tank.id;
-      if (tank.category === 'primer') return l.mode === 'Station';
+      if (tank.category === 'primer') return l.mode === 'Station' && tankMats(tank).some(m => (m === 'Pertamax') === isPx(r));
       return false;
     }
     const numIn = el => { const v = parseFloat(el.value); return isNaN(v) ? null : v; };
@@ -2570,7 +2676,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('execInfo').textContent = `${r.id} • ${l.unitCode} (${l.mode}) • Sisa Hard-Cap: ${rem} L`;
       document.getElementById('execTankId').innerHTML = `<option value="${esc(tank.id)}">${esc(tank.id)} (${Number(tank.stock) || 0} L)</option>`;
       document.getElementById('execTankId').disabled = true;
-      { const ms = tankMats(tank), pref = ms.find(m => matStock(tank, m) > 0) || ms[0]; document.getElementById('execMat').innerHTML = ms.map(m => `<option value="${esc(m)}" ${m === pref ? 'selected' : ''}>${esc(m)} (${matStock(tank, m).toLocaleString('id-ID')} L)</option>`).join(''); }
+      { const ms = tankMats(tank).filter(m => (m === 'Pertamax') === isPx(r)), pref = ms.find(m => matStock(tank, m) > 0) || ms[0]; document.getElementById('execMat').innerHTML = ms.map(m => `<option value="${esc(m)}" ${m === pref ? 'selected' : ''}>${esc(m)} (${matStock(tank, m).toLocaleString('id-ID')} L)</option>`).join(''); }
       document.getElementById('execLiters').max = rem;
       document.getElementById('execLiters').value = rem;
       document.getElementById('execHmKm').value = '';
@@ -2596,7 +2702,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (meter.error) return fail(meter.error);
       if (meter.jump && !confirm(`Selisih ${meter.type} sangat besar (${meter.jump}). Angka sudah benar?`)) return;
       if (liters > rem + 0.001) return fail(`Diblokir: melebihi batas approved (${rem} L).`);
-      const mat = document.getElementById('execMat').value || tankMats(tank)[0];
+      const mat = document.getElementById('execMat').value;
+      if (!mat || (mat === 'Pertamax') !== isPx(r)) return fail(`Material tidak sesuai dengan request ${isPx(r) ? 'Pertamax' : 'Solar'}.`);
       if (liters > matStock(tank, mat) + 0.001) return fail(`Diblokir: stok ${mat} di tangki ${tank.id} hanya ${matStock(tank, mat)} L.`);
       const tx = { ts: Date.now(), tx_ref: `${r.id}-${l.unitCode}-${Date.now().toString().slice(-4)}`, date: getTodayISO(), reqDate: r.date, reqId: r.id, tankId: tank.id, material: mat, shift: ses.shift, type: 'ISSUE', unit: l.unitCode, zone: l.location, blockLc: l.blockLc, hmKm: meter.value, ...(meter.reset ? { meterReset: true, note: `Meter diganti/koreksi, sebelumnya ${meter.prev}` } : {}), litersIn: 0, litersOut: liters, yonyouDoc: l.yonyouDoc || r.yonyouDoc, sessionId: ses.id, fuelman: ses.fuelmanName };
       const item = { reqId: r.id, idx, mat, liters, tx };
@@ -2798,7 +2905,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const u = state.units.find(x => x.code === code); if (!u) return;
       resetUnitFormFields();
       const g = (k, v) => { document.getElementById(k).value = v ?? ''; };
-      g('unitEditCode', u.code); g('unitCode', u.code); g('unitName', u.name); g('unitCategory', u.category); g('unitBrand', u.brand); g('unitVra', u.vraYonyou);
+      g('unitEditCode', u.code); g('unitCode', u.code); g('unitName', u.name); g('unitCategory', u.category); g('unitBrand', u.brand); g('unitVra', u.vraYonyou); g('unitQuota', u.fuelQuota || '');
       document.getElementById('unitCode').readOnly = true;
       document.getElementById('unitFormTitle').textContent = 'Edit Unit'; document.getElementById('unitSubmitBtn').textContent = 'Simpan perubahan';
       setFormModal('addUnitForm', true); document.getElementById('unitName').focus();
@@ -2821,7 +2928,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         name: document.getElementById('unitName').value.trim(),
         category: document.getElementById('unitCategory').value.trim(),
         brand: document.getElementById('unitBrand').value.trim(),
-        vraYonyou: document.getElementById('unitVra').value.trim()
+        vraYonyou: document.getElementById('unitVra').value.trim(),
+        fuelQuota: Math.max(0, Number(document.getElementById('unitQuota').value) || 0)
       };
       if (editCode) { const u = state.units.find(x => x.code === editCode); if (!u) return; Object.assign(u, data); }
       else state.units.push({ code: ucode, ...data });
@@ -2860,6 +2968,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           const category = pickVal(norm, ['jenisalatberat', 'jenisalat', 'jenisunit', 'kategoriunit', 'assetcategory', 'category', 'kategori', 'jenis', 'type']);
           const brand = pickVal(norm, ['brand', 'merk', 'merek', 'manufaktur', 'manufacturer', 'make', 'pabrikan']);
           const vraYonyou = pickVal(norm, ['vrayonyou', 'nomorvra', 'novra', 'yonyouvra', 'vra']);
+          const quota = Number(String(pickVal(norm, ['kuotapertamax', 'quotapertamax', 'kuotabulanan']) || '').replace(',', '.')) || 0;
 
           if (byCode.has(code)) {
             const existing = byCode.get(code);
@@ -2867,9 +2976,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             if (category) existing.category = category;
             if (brand) existing.brand = brand;
             if (vraYonyou) existing.vraYonyou = vraYonyou;
+            if (quota > 0) existing.fuelQuota = quota;
             updated++;
           } else {
-            const item = { code, name, category, brand, vraYonyou };
+            const item = { code, name, category, brand, vraYonyou, ...(quota > 0 ? { fuelQuota: quota } : {}) };
             state.units.push(item);
             byCode.set(code, item);
             added++;
@@ -2940,7 +3050,7 @@ function renderMaster() {
       const tc = document.getElementById('masterTanksCount'); if (tc) tc.textContent = state.tanks.length;
       const countEl = document.getElementById('masterUnitsCount');
       if (countEl) countEl.textContent = state.units.length;
-      document.getElementById('masterUnitsBody').innerHTML = state.units.map(u => `<tr><td class="font-mono text-sky-300">${esc(u.code)}</td><td>${esc(u.name)}</td><td>${esc(u.category || '-')}</td><td>${esc(u.brand || '-')}</td><td class="font-mono text-slate-300">${esc(u.vraYonyou || '-')}</td><td class="whitespace-nowrap">${adm ? `<button data-id="${esc(u.code)}" onclick="editUnit(this.dataset.id)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px]">Edit</button> <button data-id="${esc(u.code)}" onclick="deleteUnit(this.dataset.id)" class="px-2 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-[10px]">Hapus</button>` : ''}</td></tr>`).join('');
+      document.getElementById('masterUnitsBody').innerHTML = state.units.map(u => `<tr><td class="font-mono text-sky-300">${esc(u.code)}</td><td>${esc(u.name)}</td><td>${esc(u.category || '-')}</td><td>${esc(u.brand || '-')}</td><td class="font-mono text-slate-300">${esc(u.vraYonyou || '-')}</td><td class="font-mono">${Number(u.fuelQuota) > 0 ? Number(u.fuelQuota) + ' L/bln' : '-'}</td><td class="whitespace-nowrap">${adm ? `<button data-id="${esc(u.code)}" onclick="editUnit(this.dataset.id)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px]">Edit</button> <button data-id="${esc(u.code)}" onclick="deleteUnit(this.dataset.id)" class="px-2 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-[10px]">Hapus</button>` : ''}</td></tr>`).join('');
       document.getElementById('masterTanksBody').innerHTML = tankGroups().map(t => t.hdr ? `<tr><td colspan="8" class="bg-slate-900 text-sky-300 font-bold text-[11px] py-1.5">${esc(t.hdr)}</td></tr>` : `<tr><td><div class="font-mono text-white">${esc(t.id)}</div><div class="text-[10px] text-slate-400">${esc(t.name || '')}</div><div class="text-[10px] text-amber-300">${esc(tankMats(t).map(m => m + " " + Number(matStock(t, m)).toLocaleString("id-ID")).join(" · "))}</div><div class="text-[10px] text-slate-500">Petugas: ${esc((t.fuelmanIds || []).map(id => (state.accounts.find(a => a.id === id) || {}).name || id).join(', ') || '-')}</div></td><td>${esc(t.category)}</td><td>${esc((t.areas || []).join(', ') || t.zone || '-')}</td><td class="text-right font-mono">${Number(t.capacity || 0).toLocaleString('id-ID')}</td><td class="text-right font-mono text-emerald-400">${Number(tankStock(t) || 0).toLocaleString('id-ID')}L</td><td>${esc(t.driver || '-')}<div class="text-[10px] text-slate-400">${esc(t.driverPhone || '')}</div></td><td class="font-mono text-slate-300">${esc(t.lastSeal || '-')}</td><td class="whitespace-nowrap">${canTank ? `<button data-id="${esc(t.id)}" onclick="printTankLabels([this.dataset.id])" title="Cetak label barcode" class="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-[10px]">QR</button> <button data-id="${esc(t.id)}" onclick="editTank(this.dataset.id)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px]">Edit</button> <button data-id="${esc(t.id)}" onclick="deleteTank(this.dataset.id)" class="px-2 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-[10px]">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="py-4 text-center text-slate-500">Belum ada tangki / FT. Tambahkan lewat form di atas.</td></tr>';
     }
     let roleSelectReady = false;
@@ -3200,12 +3310,12 @@ function renderMaster() {
       const idx = issueIndex(), wb = XLSX.utils.book_new(), lines = [], fills = [], perUnit = {};
       list.forEach(r => r.lines.forEach((l, i) => {
         const x = reqLineInfo(r, l, idx), approval = l.approvalStatus || '';
-        lines.push([r.id, r.date, r.time, r.requestorName, r.division, r.manager, r.phone || '', r.status, r.yonyouDoc || l.yonyouDoc || '', l.unitCode, x.u.name || '', x.u.category || '', l.operator || '', l.mode || '', l.location || '', l.blockLc || '', l.paddock || '', x.req, x.appr, approval, x.filled, Math.max(0, x.appr - x.filled), x.tanks, x.mats, x.fills.length, x.last.date || '', timeOf(x.last), x.last.hmKm || '', x.fuelmen, x.gi]);
+        lines.push([r.id, isPx(r) ? 'Pertamax' : 'Solar', r.date, r.time, r.requestorName, r.division, r.manager, r.phone || '', r.status, r.yonyouDoc || l.yonyouDoc || '', l.unitCode, x.u.name || '', x.u.category || '', l.operator || '', l.mode || '', l.location || '', l.blockLc || '', l.paddock || '', x.req, x.appr, approval, x.filled, Math.max(0, x.appr - x.filled), x.tanks, x.mats, x.fills.length, x.last.date || '', timeOf(x.last), x.last.hmKm || '', x.fuelmen, x.gi]);
         x.fills.forEach(t => fills.push([t.date, timeOf(t), t.tx_ref, r.id, l.unitCode, x.u.name || '', l.operator || '', l.location || '', l.blockLc || '', t.tankId, txMat(t), Number(t.litersOut) || 0, t.hmKm || '', t.fuelman || '', t.shift || '', r.yonyouDoc || '', t.giNo || '', t.giNo ? 'SUDAH GI' : 'MENUNGGU GI']));
         const p = perUnit[l.unitCode] = perUnit[l.unitCode] || { name: x.u.name || '', n: 0, req: 0, appr: 0, filled: 0, fills: 0 };
         p.n++; p.req += x.req; p.appr += x.appr; p.filled += x.filled; p.fills += x.fills.length;
       }));
-      XLSX.utils.book_append_sheet(wb, sheetOf(['No. Dokumen', 'Tgl Request', 'Jam Request', 'Requestor', 'Divisi', 'Manager', 'No. HP', 'Status Request', 'No. Yonyou / MT', 'Kode Unit', 'Nama Unit', 'Jenis Unit', 'Operator', 'Mode', 'Lokasi', 'Block/LC', 'Paddock', 'Liter Request', 'Liter Approved', 'Status Approval Unit', 'Liter Terisi', 'Sisa (L)', 'Tangki Pengisi', 'Material', 'Jumlah Pengisian', 'Tgl Isi Terakhir', 'Jam Isi Terakhir', 'HM/KM Terakhir', 'Fuelman', 'No. GI'], lines), 'Permintaan_Detail_Unit');
+      XLSX.utils.book_append_sheet(wb, sheetOf(['No. Dokumen', 'Jenis BBM', 'Tgl Request', 'Jam Request', 'Requestor', 'Divisi', 'Manager', 'No. HP', 'Status Request', 'No. Yonyou / MT', 'Kode Unit', 'Nama Unit', 'Jenis Unit', 'Operator', 'Mode', 'Lokasi', 'Block/LC', 'Paddock', 'Liter Request', 'Liter Approved', 'Status Approval Unit', 'Liter Terisi', 'Sisa (L)', 'Tangki Pengisi', 'Material', 'Jumlah Pengisian', 'Tgl Isi Terakhir', 'Jam Isi Terakhir', 'HM/KM Terakhir', 'Fuelman', 'No. GI'], lines), 'Permintaan_Detail_Unit');
       XLSX.utils.book_append_sheet(wb, sheetOf(['Tgl Isi', 'Jam Isi', 'Ref Transaksi', 'No. Dokumen', 'Kode Unit', 'Nama Unit', 'Operator', 'Lokasi', 'Block/LC', 'Tangki', 'Material', 'Liter', 'HM/KM', 'Fuelman', 'Shift', 'No. Yonyou / MT', 'No. GI', 'Status GI'], fills), 'Detail_Pengisian');
       XLSX.utils.book_append_sheet(wb, sheetOf(['Kode Unit', 'Nama Unit', 'Jumlah Request', 'Liter Request', 'Liter Approved', 'Liter Terisi', 'Jumlah Pengisian'], Object.entries(perUnit).sort((a, b) => a[0].localeCompare(b[0])).map(([c, p]) => [c, p.name, p.n, p.req, p.appr, p.filled, p.fills])), 'Rekap_Per_Unit');
       XLSX.writeFile(wb, `${name}_${getTodayISO()}.xlsx`);
@@ -3228,7 +3338,7 @@ function renderMaster() {
       list.forEach(r => r.lines.forEach((l, i) => {
         if (mode !== 'ALL' && l.mode !== mode) return;
         const x = reqLineInfo(r, l, idx); tReq += x.req; tAppr += x.appr; tFill += x.filled;
-        if (rows.length < LIM) rows.push(`<tr><td>${esc(r.date)} ${esc(r.time)}</td><td class="font-mono font-semibold text-white">${esc(r.id)}</td><td>${esc(r.division)}</td><td class="font-mono text-sky-300">${esc(l.unitCode)}<div class="text-[10px] text-slate-400 font-sans">${esc(x.u.name || '')}</div></td><td>${esc(l.operator || '-')}</td><td>${esc(l.mode || '-')}</td><td>${esc(l.location || '-')} · ${esc(l.blockLc || '-')}</td><td class="text-right font-mono">${fmtL(x.req)}</td><td class="text-right font-mono">${fmtL(x.appr)}</td><td class="text-right font-mono text-emerald-400">${fmtL(x.filled)}</td><td class="font-mono">${esc(x.tanks || '-')}</td><td><span class="px-2 py-0.5 rounded-full border text-[10px] ${badge[r.status] || ''}">${esc(r.status)}</span></td><td class="font-mono">${esc(r.yonyouDoc || l.yonyouDoc || '-')}</td></tr>`);
+        if (rows.length < LIM) rows.push(`<tr><td>${esc(r.date)} ${esc(r.time)}</td><td class="font-mono font-semibold text-white">${esc(r.id)}${pxBadge(r)}</td><td>${esc(r.division)}</td><td class="font-mono text-sky-300">${esc(l.unitCode)}<div class="text-[10px] text-slate-400 font-sans">${esc(x.u.name || '')}</div></td><td>${esc(l.operator || '-')}</td><td>${esc(l.mode || '-')}</td><td>${esc(l.location || '-')} · ${esc(l.blockLc || '-')}</td><td class="text-right font-mono">${fmtL(x.req)}</td><td class="text-right font-mono">${fmtL(x.appr)}</td><td class="text-right font-mono text-emerald-400">${fmtL(x.filled)}</td><td class="font-mono">${esc(x.tanks || '-')}</td><td><span class="px-2 py-0.5 rounded-full border text-[10px] ${badge[r.status] || ''}">${esc(r.status)}</span></td><td class="font-mono">${esc(r.yonyouDoc || l.yonyouDoc || '-')}</td></tr>`);
       }));
       body.innerHTML = rows.join('') || '<tr><td colspan="13" class="py-5 text-center text-slate-500">Tidak ada permintaan pada filter ini</td></tr>';
       document.getElementById('whReqInfo').textContent = `${list.length} permintaan · request ${fmtL(tReq)} L · approved ${fmtL(tAppr)} L · terisi ${fmtL(tFill)} L${rows.length >= LIM ? ` · ditampilkan ${LIM} baris pertama, download Excel untuk semuanya` : ''}`;
@@ -3236,6 +3346,7 @@ function renderMaster() {
 
 
 function renderAll() {
+      renderQuotaPanel();
   loadLedger();
   setTimeout(bottomNav, 0);
       if (CLOUD && !getActiveAccount()) return;
