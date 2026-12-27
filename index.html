@@ -500,7 +500,7 @@
               <button onclick="saveGiBulk()" class="px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white">Simpan GI ke terpilih</button>
             </div>
             <div class="overflow-x-auto">
-              <table class="w-full tbl text-left"><thead><tr><th><input type="checkbox" id="giAll" onchange="giToggleAll(this.checked)" title="Pilih semua yang tampil" /></th><th>Waktu</th><th>Request</th><th>No. MT Yonyou</th><th>Unit</th><th>Tangki</th><th class="text-right">Liter</th><th>Petugas</th><th>No. GI</th><th>Status</th></tr></thead><tbody id="giBody"></tbody></table>
+              <table class="w-full tbl text-left"><thead><tr><th><input type="checkbox" id="giAll" onchange="giToggleAll(this.checked)" title="Pilih semua yang tampil" /></th><th>Waktu</th><th>Request</th><th>No. MT Yonyou</th><th>Unit</th><th>Tangki</th><th class="text-right">Liter</th><th>Petugas</th><th>No. GI</th><th>Note</th><th>Status</th></tr></thead><tbody id="giBody"></tbody></table>
             </div>
           </div>
         </section>
@@ -2229,15 +2229,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const f = document.getElementById('giFilter').value, q = (document.getElementById('giSearch').value || '').toLowerCase();
       const can = hasRole('ADMIN_WH');
       const rows = all.filter(t => (f === 'ALL' || (f === 'WAIT' && !hasGi(t)) || (f === 'DONE' && hasGi(t)))
-        && (!q || [t.tx_ref, txReqId(t), giYonyou(t), t.unit, t.tankId, t.fuelman, t.giNo].join(' ').toLowerCase().includes(q)));
+        && (!q || [t.tx_ref, txReqId(t), giYonyou(t), t.unit, t.tankId, t.fuelman, t.giNo, t.note].join(' ').toLowerCase().includes(q)));
       document.getElementById('giInfo').textContent = `${rows.length.toLocaleString('id-ID')} transaksi sesuai filter, ${wait.toLocaleString('id-ID')} belum GI bulan ini${rows.length > 300 ? ' (ditampilkan 300 terbaru, pakai pencarian untuk sisanya)' : ''}.`;
       const shown = new Set(rows.slice(0, 300).map(t => t.tx_ref));
       giSel.forEach(r => { if (!shown.has(r)) giSel.delete(r); });
       body.innerHTML = rows.slice(0, 300).map(t => {
         const st = hasGi(t) ? ['SUDAH GI', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'] : ['BELUM GI', 'bg-amber-500/15 text-amber-300 border-amber-500/30'];
         const when = t.ts ? new Date(t.ts).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : t.date;
-        return `<tr><td class="py-2 px-2"><input type="checkbox" data-sel="${esc(t.tx_ref)}" onchange="giPick(this.dataset.sel, this.checked)" ${giSel.has(t.tx_ref) ? 'checked' : ''} ${can ? '' : 'disabled'} /></td><td class="py-2 px-2 whitespace-nowrap">${esc(when)}</td><td class="py-2 px-2 font-mono text-[10px]">${esc(txReqId(t))}</td><td class="py-2 px-2 font-mono text-emerald-300 whitespace-nowrap">${esc(giYonyou(t) || '-')}</td><td class="py-2 px-2 font-mono font-semibold text-white">${esc(t.unit)}</td><td class="py-2 px-2 font-mono text-sky-300">${esc(t.tankId)}<div class="text-[10px] text-slate-400 font-sans">${esc(txMat(t))}</div></td><td class="py-2 px-2 text-right font-mono text-amber-300">${esc(t.litersOut)} L</td><td class="py-2 px-2">${esc(t.fuelman || '-')}</td><td class="py-2 px-2"><div class="flex gap-1"><input type="text" data-gi="${esc(t.tx_ref)}" value="${esc(t.giNo || '')}" placeholder="No. GI" ${can ? '' : 'disabled'} class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono disabled:opacity-50" /><button data-id="${esc(t.tx_ref)}" onclick="saveGi(this.dataset.id)" ${can ? '' : 'disabled'} class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] disabled:opacity-40">${t.giNo ? 'Ubah' : 'Simpan'}</button></div></td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${st[1]}">${st[0]}</span></td></tr>`;
-      }).join('') || '<tr><td colspan="10" class="py-5 text-center text-slate-500">Tidak ada transaksi pada filter ini</td></tr>';
+        return `<tr><td class="py-2 px-2"><input type="checkbox" data-sel="${esc(t.tx_ref)}" onchange="giPick(this.dataset.sel, this.checked)" ${giSel.has(t.tx_ref) ? 'checked' : ''} ${can ? '' : 'disabled'} /></td><td class="py-2 px-2 whitespace-nowrap">${esc(when)}</td><td class="py-2 px-2 font-mono text-[10px]">${esc(txReqId(t))}</td><td class="py-2 px-2 font-mono text-emerald-300 whitespace-nowrap">${esc(giYonyou(t) || '-')}</td><td class="py-2 px-2 font-mono font-semibold text-white">${esc(t.unit)}</td><td class="py-2 px-2 font-mono text-sky-300">${esc(t.tankId)}<div class="text-[10px] text-slate-400 font-sans">${esc(txMat(t))}</div></td><td class="py-2 px-2 text-right font-mono text-amber-300">${esc(t.litersOut)} L</td><td class="py-2 px-2">${esc(t.fuelman || '-')}</td><td class="py-2 px-2"><div class="flex gap-1"><input type="text" data-gi="${esc(t.tx_ref)}" value="${esc(t.giNo || '')}" placeholder="No. GI" ${can ? '' : 'disabled'} class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono disabled:opacity-50" /><button data-id="${esc(t.tx_ref)}" onclick="saveGi(this.dataset.id)" ${can ? '' : 'disabled'} class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] disabled:opacity-40">${t.giNo ? 'Ubah' : 'Simpan'}</button></div></td><td class="py-2 px-2 text-slate-300" style="min-width:12rem;white-space:normal">${esc(t.note || '-')}</td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${st[1]}">${st[0]}</span></td></tr>`;
+      }).join('') || '<tr><td colspan="11" class="py-5 text-center text-slate-500">Tidak ada transaksi pada filter ini</td></tr>';
       giSelInfo();
     }
     function saveGi(ref) {
@@ -2316,6 +2316,27 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         : `<input data-k="${k}" ${k === 'time' ? 'type="time"' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' && miMode === 'OUT' ? 'list="miUnitList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
       miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miHidden(k) ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}</tr>`.repeat(n));
     }
+    // Pindah sel dengan tombol panah pada form input dan list GI
+    document.addEventListener('input', e => { if (e.target.list) e.target.dataset.typed = '1'; });
+    document.addEventListener('focusout', e => { if (e.target.dataset) delete e.target.dataset.typed; });
+    document.addEventListener('keydown', e => {
+      const el = e.target;
+      if (!/^Arrow/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !el.closest || !el.closest('#miForms tbody, #giBody')) return;
+      const vert = e.key === 'ArrowUp' || e.key === 'ArrowDown', dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+      if (vert && el.dataset.typed) return; // sedang memilih dari daftar saran
+      if (!vert) {
+        if (el.type === 'time') return; // kiri/kanan dipakai pindah jam-menit
+        const p = el.selectionStart, q = el.selectionEnd, len = (el.value || '').length;
+        if (typeof p === 'number' && !(p === 0 && q === len) && !(p === q && p === (dir > 0 ? len : 0))) return;
+      }
+      const td = el.closest('td'), tr = td.parentElement;
+      const pick = c => c && c.offsetParent && c.querySelector('input:not([disabled]),select:not([disabled])');
+      let next = null;
+      if (vert) { for (let r = tr; !next && (r = dir > 0 ? r.nextElementSibling : r.previousElementSibling);) next = pick(r.cells[td.cellIndex]); }
+      else { for (let c = td; !next && (c = dir > 0 ? c.nextElementSibling : c.previousElementSibling);) next = pick(c); }
+      e.preventDefault();
+      if (next) { next.focus(); if (next.select && next.type !== 'checkbox') next.select(); }
+    });
     function miPaste(e) {
       const text = e.clipboardData.getData('text'), el = e.target.closest('[data-k]');
       if (!el || !/[\t\n]/.test(text)) return;
@@ -2435,20 +2456,41 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       w.document.write(`<title>${title} ${esc(day)}</title><style>@page{size:A4 landscape;margin:8mm}body{font:10px Arial}h2{margin:0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #555;padding:2px 4px;text-align:left}section{break-after:page}.sum{margin-bottom:6px}.sum td{font-size:13px;font-weight:bold}.sign{display:flex;justify-content:space-around;margin-top:14px;height:60px}</style>${pages || '<p>Tidak ada transaksi.</p>'}`);
       w.document.close(); w.focus(); w.print();
     }
-    // Menu bawah untuk tim lapangan di HP & tablet
+    // Menu bawah HP & tablet: mengikuti hak akses akun, menu aktif disorot, maksimal 4 + Lainnya
+    const NAV_SHORT = { requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', gi: 'GI', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
     function bottomNav() {
       let bar = document.getElementById('bottomNav');
-      if (!bar) { bar = document.createElement('div'); bar.id = 'bottomNav'; bar.className = 'lg:hidden'; bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:25;background:#fff;border-top:1px solid #cbd5e1;padding-bottom:env(safe-area-inset-bottom,0px)'; document.body.appendChild(bar); }
-      const acc = getActiveAccount(), on = !!acc;
-      bar.hidden = !on; document.body.style.paddingBottom = on && innerWidth < 1024 ? '64px' : '';
+      if (!bar) {
+        bar = document.createElement('nav'); bar.id = 'bottomNav'; bar.className = 'lg:hidden';
+        bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:25;background:#fff;border-top:1px solid #cbd5e1;padding-bottom:env(safe-area-inset-bottom,0px)';
+        document.body.appendChild(bar);
+        // ikut berubah saat hak akses, menu aktif, atau badge berubah
+        new MutationObserver(() => bottomNav()).observe(document.querySelector('#sidebar nav'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'] });
+      }
+      const on = !!getActiveAccount();
+      bar.hidden = !on; document.body.style.paddingBottom = on && innerWidth < 1024 ? 'calc(64px + env(safe-area-inset-bottom,0px))' : '';
       if (!on) return;
-      const btns = [...document.querySelectorAll('#sidebar nav > button[data-tab]')].filter(b => !b.classList.contains('hidden') && b.style.display !== 'none');
-      bar.innerHTML = '<div style="display:flex;overflow-x:auto"></div>';
-      [...btns.map(b => [b.textContent.trim(), () => { if (b.dataset.tab === 'master') toggleSidebar(true); b.click(); }]), ['☰ Menu', () => toggleSidebar(true)]].forEach(([label, fn]) => {
-        const x = document.createElement('button'); const icon = label.split(' ')[0], badge = (label.match(/\s(\d+)$/) || [])[1];
-        x.title = label; x.setAttribute('aria-label', label);
-        x.textContent = innerWidth < 640 ? icon + (badge && badge !== '0' ? ' ' + badge : '') : label; x.style.cssText = (innerWidth < 640 ? 'flex:1 1 0;min-width:0;padding:12px 0;font-size:20px' : 'flex:1 0 auto;padding:14px 10px;font-size:12px') + ';white-space:nowrap;font-weight:700'; x.onclick = fn; bar.firstChild.appendChild(x);
+      const all = [...document.querySelectorAll('#sidebar nav [data-tab].nav-item')].filter(b => !b.classList.contains('hidden') && b.style.display !== 'none' && !b.parentElement.classList.contains('hidden'));
+      const max = innerWidth < 640 ? 4 : 7;
+      let shown = all.slice(0, max);
+      const active = all.find(b => b.classList.contains('nav-active'));
+      if (active && !shown.includes(active)) shown[shown.length - 1] = active;
+      const wrap = document.createElement('div'); wrap.style.display = 'flex';
+      const item = (icon, label, badge, isActive, fn) => {
+        const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', label); if (isActive) x.setAttribute('aria-current', 'page');
+        x.style.cssText = 'position:relative;flex:1 1 0;min-width:0;padding:7px 2px 6px;text-align:center;font-weight:700;border-top:3px solid ' + (isActive ? '#047857;color:#047857;background:#ecfdf5' : 'transparent;color:#475569');
+        const i = document.createElement('div'); i.textContent = icon; i.style.cssText = 'font-size:20px;line-height:24px';
+        const t = document.createElement('div'); t.textContent = label; t.style.cssText = 'font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+        x.append(i, t);
+        if (badge) { const d = document.createElement('span'); d.textContent = badge; d.style.cssText = 'position:absolute;top:3px;right:18%;background:#dc2626;color:#fff;border-radius:9px;font-size:10px;padding:0 5px'; x.appendChild(d); }
+        x.onclick = fn; wrap.appendChild(x);
+      };
+      shown.forEach(b => {
+        const badge = [...b.querySelectorAll('span:not(.hidden)')].map(e => e.textContent.trim()).find(v => /^[1-9]\d*$/.test(v));
+        item(b.textContent.trim().split(/\s+/)[0], NAV_SHORT[b.dataset.tab] || b.dataset.tab, badge, b === active, () => { if (b.dataset.tab === 'master') toggleSidebar(true); b.click(); window.scrollTo(0, 0); });
       });
+      item('☰', 'Lainnya', '', false, () => toggleSidebar(true));
+      bar.replaceChildren(wrap);
     }
     addEventListener('resize', () => bottomNav());
     // ===== FUELMAN: login -> scan barcode tangki -> pre-ops -> pengisian =====
@@ -2874,6 +2916,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!requireRole(['ADMIN'], 'Kelola Akun')) return;
       resetAccountForm(); if (accRoleFilter !== 'ALL') document.getElementById('accRole').value = accRoleFilter; document.getElementById('accFormTitle').textContent = 'Tambah Akun'; setFormModal('addAccountForm', true); document.getElementById('accName').focus();
     }
+    // Buat login untuk akun baru tanpa mengganggu sesi Admin yang sedang masuk
+    async function createLogin(email, isNew) {
+      try {
+        const temp = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'fms-buat-akun' } });
+        const { data, error } = await temp.auth.signUp({ email, password: DEFAULT_PASS });
+        const exists = error ? /already|registered/i.test(error.message) : !!(data.user && data.user.identities && !data.user.identities.length);
+        if (exists) { if (isNew) showToast(`${email} sudah punya login. Password lamanya tetap berlaku.`, 'info'); return; }
+        if (error) throw error;
+        if (!data.session) return showToast(`Login ${email} menunggu konfirmasi email. Matikan "Confirm email" di Supabase.`, 'warn');
+        await temp.auth.signOut({ scope: 'local' });
+        showToast(`Login dibuat: ${email}, password awal ${DEFAULT_PASS}`, 'success');
+      } catch (e) { showToast(`Akun tersimpan, tetapi login belum dibuat: ${e.message || e}`, 'warn'); }
+    }
     async function resetPass(email) {
       if (!CLOUD || !sb || !isAdminAcc()) return showToast('Hanya Admin', 'error');
       if (!confirm(`Reset password ${email} ke ${DEFAULT_PASS}?`)) return;
@@ -2916,6 +2971,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         state.accounts.push({ id: CLOUD ? safeDocId(email) : 'ACC-' + Date.now().toString().slice(-5), ...data });
       }
       saveState(); resetAccountForm(); renderAll(); showToast(editId ? 'Akun diperbarui' : 'Akun baru ditambahkan', 'success');
+      if (CLOUD && email) createLogin(email, !editId);
     });
     function toggleRoleModule(role, mod, on) {
       if (!requireRole(['ADMIN'], 'Atur Role & Modul')) return;
