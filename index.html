@@ -3184,6 +3184,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!CLOUD || !sb || !isAdminAcc()) return showToast('Hanya Admin', 'error');
       if (!confirm(`Reset password ${email} ke ${DEFAULT_PASS}?`)) return;
       const { error } = await sb.rpc('fms_reset_password', { p_email: email });
+      if (error && /belum punya password/i.test(error.message)) return createLogin(email, true); // login belum ada: buat sekarang
       if (error) return showToast('Reset gagal: ' + error.message, 'error');
       showToast(`Password ${email} sekarang ${DEFAULT_PASS}`, 'success');
     }
