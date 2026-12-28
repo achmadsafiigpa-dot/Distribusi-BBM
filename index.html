@@ -629,7 +629,8 @@
               <span class="text-slate-400 self-center">Tanggal</span><input type="date" id="giFrom" onchange="renderGi()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
               <span class="text-slate-400 self-center">s/d</span><input type="date" id="giTo" onchange="renderGi()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
               <input type="search" id="giUnit" oninput="renderGi()" placeholder="Filter unit" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
-              <select id="giDiv" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
+              <select id="giTank" onchange="renderGi()" aria-label="Filter tangki" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
+              <select id="giDiv" aria-label="Filter divisi" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="giMat" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="giFilter" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="WAIT">Belum GI</option><option value="DONE">Sudah GI</option><option value="ALL">Semua</option></select>
               <button type="button" onclick="giDownload()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">⬇ Download Excel</button>
@@ -2438,6 +2439,21 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     // Urutan sama dengan judul kolom tabel
     const GI_COPY = [giWhen, t => txReqId(t), t => giYonyou(t), t => t.tankId, t => t.unit, t => giOperator(t), t => giHm(t), giDivisi, t => txMat(t), t => String(t.litersOut).replace('.', ','), t => t.fuelman, t => t.giNo, t => t.note, t => hasGi(t) ? 'SUDAH GI' : 'BELUM GI'];
     const giCols = new Set();
+    let giDivAsked = false;
+    // Divisi per baris dipilih dari DB Divisi
+    function giDivCell(t, can) {
+      const cur = giDivisi(t);
+      if (!can) return esc(cur || '-');
+      const list = [...new Set([...divList, cur].filter(Boolean))].sort();
+      return `<select data-ref="${esc(t.tx_ref)}" onchange="giSetDiv(this)" aria-label="Divisi" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="">- pilih -</option>${list.map(d => `<option value="${esc(d)}" ${d === cur ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>`;
+    }
+    function giSetDiv(el) {
+      if (!requireRole(['ADMIN_WH'], 'Ubah Divisi')) return;
+      const t = state.transactions.find(x => x.tx_ref === el.dataset.ref && isGiTx(x)); if (!t) return;
+      if (!el.value) { el.value = giDivisi(t); return; }
+      t.division = t.divisi = el.value; el.blur(); saveState();
+      showToast(`Divisi ${el.value} tersimpan untuk ${t.unit}`, 'success');
+    }
     let giRows = [];
     // Pilih sel seperti Excel: klik 1 sel, seret / Shift+klik untuk blok, klik judul untuk 1 kolom
     let giCell = null, giDrag = false; // {a: sel awal, b: sel akhir}, tiap sel = {ref, col}
@@ -2469,7 +2485,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       return ref ? { ref, col: td.cellIndex - 1 } : null;
     };
     document.addEventListener('mousedown', e => {
-      const p = e.button === 0 && !e.target.closest('button') && giCellAt(e.target); if (!p) return;
+      const p = e.button === 0 && !e.target.closest('button,select') && giCellAt(e.target); if (!p) return;
       giCols.clear(); giCell = { a: e.shiftKey && giCell ? giCell.a : p, b: p }; giDrag = e.target.tagName !== 'INPUT';
       if (giDrag && document.activeElement && document.activeElement.blur) document.activeElement.blur();
       getSelection().removeAllRanges(); giColMark();
@@ -2489,7 +2505,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     document.addEventListener('keydown', e => {
       if (document.getElementById('tab-gi').classList.contains('hidden') || (!giCell && !giCols.size)) return;
-      const el = document.activeElement, typing = el && el.tagName === 'INPUT' && el.type !== 'checkbox';
+      const el = document.activeElement, typing = el && ((el.tagName === 'INPUT' && el.type !== 'checkbox') || el.tagName === 'SELECT');
       if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'c') {
         if (typing && el.selectionStart !== el.selectionEnd) return; // teks yang diblok disalin seperti biasa
         e.preventDefault(); return giCopy();
@@ -2513,13 +2529,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const badge = document.getElementById('giBadge'); badge.textContent = wait; badge.classList.toggle('hidden', !wait);
       if (body.contains(document.activeElement)) return;
       const opts = (vals, label) => [['ALL', label], ...[...new Set(vals.filter(Boolean))].sort().map(v => [v, v])];
-      fillSelect('giDiv', opts(all.map(giDivisi), 'Semua divisi'), 'ALL');
+      if (!divLoaded && !giDivAsked && !document.getElementById('tab-gi').classList.contains('hidden')) { giDivAsked = true; loadDivisions().then(renderGi); }
+      const divOpts = opts([...divList, ...all.map(giDivisi)], 'Semua divisi'); divOpts.push(['NONE', 'Tanpa divisi']);
+      fillSelect('giDiv', divOpts, 'ALL');
+      fillSelect('giTank', opts(all.map(t => t.tankId), 'Semua tangki'), 'ALL');
       fillSelect('giMat', opts(all.map(txMat), 'Semua material'), 'ALL');
       const val = id => document.getElementById(id).value;
-      const f = val('giFilter'), q = val('giSearch').toLowerCase(), qu = val('giUnit').trim().toLowerCase(), dv = val('giDiv'), mt = val('giMat');
+      const f = val('giFilter'), q = val('giSearch').toLowerCase(), qu = val('giUnit').trim().toLowerCase(), dv = val('giDiv'), tk = val('giTank'), mt = val('giMat');
       const can = hasRole('ADMIN_WH');
       const rows = giRows = all.filter(t => (f === 'ALL' || (f === 'WAIT' && !hasGi(t)) || (f === 'DONE' && hasGi(t)))
-        && (!qu || String(t.unit || '').toLowerCase().includes(qu)) && (dv === 'ALL' || giDivisi(t) === dv) && (mt === 'ALL' || txMat(t) === mt)
+        && (!qu || String(t.unit || '').toLowerCase().includes(qu)) && (dv === 'ALL' || (dv === 'NONE' ? !giDivisi(t) : giDivisi(t) === dv)) && (tk === 'ALL' || t.tankId === tk) && (mt === 'ALL' || txMat(t) === mt)
         && (!q || [t.tx_ref, txReqId(t), giYonyou(t), t.unit, t.tankId, t.fuelman, giOperator(t), t.giNo, t.note].join(' ').toLowerCase().includes(q)));
       document.getElementById('giInfo').textContent = `${rows.length.toLocaleString('id-ID')} transaksi sesuai filter, ${wait.toLocaleString('id-ID')} belum GI pada rentang tanggal ini${rows.length > 300 ? ' (ditampilkan 300 terbaru; salin kolom tetap mengambil semua)' : ''}.`;
       const shown = new Set(rows.slice(0, 300).map(t => t.tx_ref));
@@ -2527,7 +2546,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       body.innerHTML = rows.slice(0, 300).map(t => {
         const st = hasGi(t) ? ['SUDAH GI', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'] : ['BELUM GI', 'bg-amber-500/15 text-amber-300 border-amber-500/30'];
         const when = giWhen(t);
-        return `<tr><td class="py-2 px-2"><input type="checkbox" data-sel="${esc(t.tx_ref)}" onchange="giPick(this.dataset.sel, this.checked)" ${giSel.has(t.tx_ref) ? 'checked' : ''} ${can ? '' : 'disabled'} /></td><td class="py-2 px-2 whitespace-nowrap">${esc(when)}</td><td class="py-2 px-2 font-mono text-[10px]">${esc(txReqId(t))}</td><td class="py-2 px-2 font-mono text-emerald-300 whitespace-nowrap">${esc(giYonyou(t) || '-')}</td><td class="py-2 px-2 font-mono text-sky-300">${esc(t.tankId)}</td><td class="py-2 px-2 font-mono font-semibold text-white">${esc(t.unit)}</td><td class="py-2 px-2">${esc(giOperator(t) || '-')}</td><td class="py-2 px-2 text-right font-mono">${esc(giHm(t) || '-')}</td><td class="py-2 px-2">${esc(giDivisi(t) || '-')}</td><td class="py-2 px-2">${esc(txMat(t))}</td><td class="py-2 px-2 text-right font-mono text-amber-300">${esc(t.litersOut)} L</td><td class="py-2 px-2">${esc(t.fuelman || '-')}</td><td class="py-2 px-2"><div class="flex gap-1"><input type="text" data-gi="${esc(t.tx_ref)}" value="${esc(t.giNo || '')}" placeholder="No. GI" ${can ? '' : 'disabled'} class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono disabled:opacity-50" /><button data-id="${esc(t.tx_ref)}" onclick="saveGi(this.dataset.id)" ${can ? '' : 'disabled'} class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] disabled:opacity-40">${t.giNo ? 'Ubah' : 'Simpan'}</button></div></td><td class="py-2 px-2 text-slate-300" style="min-width:12rem;white-space:normal">${esc(t.note || '-')}</td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${st[1]}">${st[0]}</span></td></tr>`;
+        return `<tr><td class="py-2 px-2"><input type="checkbox" data-sel="${esc(t.tx_ref)}" onchange="giPick(this.dataset.sel, this.checked)" ${giSel.has(t.tx_ref) ? 'checked' : ''} ${can ? '' : 'disabled'} /></td><td class="py-2 px-2 whitespace-nowrap">${esc(when)}</td><td class="py-2 px-2 font-mono text-[10px]">${esc(txReqId(t))}</td><td class="py-2 px-2 font-mono text-emerald-300 whitespace-nowrap">${esc(giYonyou(t) || '-')}</td><td class="py-2 px-2 font-mono text-sky-300">${esc(t.tankId)}</td><td class="py-2 px-2 font-mono font-semibold text-white">${esc(t.unit)}</td><td class="py-2 px-2">${esc(giOperator(t) || '-')}</td><td class="py-2 px-2 text-right font-mono">${esc(giHm(t) || '-')}</td><td class="py-2 px-2">${giDivCell(t, can)}</td><td class="py-2 px-2">${esc(txMat(t))}</td><td class="py-2 px-2 text-right font-mono text-amber-300">${esc(t.litersOut)} L</td><td class="py-2 px-2">${esc(t.fuelman || '-')}</td><td class="py-2 px-2"><div class="flex gap-1"><input type="text" data-gi="${esc(t.tx_ref)}" value="${esc(t.giNo || '')}" placeholder="No. GI" ${can ? '' : 'disabled'} class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono disabled:opacity-50" /><button data-id="${esc(t.tx_ref)}" onclick="saveGi(this.dataset.id)" ${can ? '' : 'disabled'} class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] disabled:opacity-40">${t.giNo ? 'Ubah' : 'Simpan'}</button></div></td><td class="py-2 px-2 text-slate-300" style="min-width:12rem;white-space:normal">${esc(t.note || '-')}</td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${st[1]}">${st[0]}</span></td></tr>`;
       }).join('') || '<tr><td colspan="15" class="py-5 text-center text-slate-500">Tidak ada transaksi pada filter ini</td></tr>';
       giColMark(); giSelInfo();
     }
