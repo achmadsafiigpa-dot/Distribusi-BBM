@@ -489,6 +489,7 @@
               <select id="giMat" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="giFilter" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="WAIT">Belum GI</option><option value="DONE">Sudah GI</option><option value="ALL">Semua</option></select>
               <button type="button" onclick="giDownload()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">⬇ Download Excel</button>
+              <button type="button" onclick="giDivisiDownload()" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">⬇ Excel untuk Divisi</button>
               </div>
             </div>
             <div id="giInfo" class="text-[11px] text-slate-400"></div>
@@ -499,7 +500,7 @@
             </div>
             
           <div id="giScroll" style="overflow:auto;max-height:70vh">
-            <table class="w-full tbl text-left"><thead><tr><th><input type="checkbox" id="giAll" onchange="giToggleAll(this.checked)" title="Pilih semua yang tampil" /></th><th data-col="0" onclick="giColPick(0, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Waktu</th><th data-col="1" onclick="giColPick(1, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Request</th><th data-col="2" onclick="giColPick(2, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">No. MT Yonyou</th><th data-col="3" onclick="giColPick(3, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Unit</th><th data-col="4" onclick="giColPick(4, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Penerima (Operator)</th><th data-col="5" onclick="giColPick(5, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">HM/KM</th><th data-col="6" onclick="giColPick(6, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Divisi</th><th data-col="7" onclick="giColPick(7, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Tangki</th><th data-col="8" onclick="giColPick(8, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Material</th><th data-col="9" onclick="giColPick(9, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Liter</th><th data-col="10" onclick="giColPick(10, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Petugas</th><th data-col="11" onclick="giColPick(11, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">No. GI</th><th data-col="12" onclick="giColPick(12, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Note</th><th data-col="13" onclick="giColPick(13, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Status</th></tr></thead><tbody id="giBody"></tbody></table>
+            <table class="w-full tbl text-left"><thead><tr><th><input type="checkbox" id="giAll" onchange="giToggleAll(this.checked)" title="Pilih semua yang tampil" /></th><th data-col="0" onclick="giColPick(0, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Waktu</th><th data-col="1" onclick="giColPick(1, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Request</th><th data-col="2" onclick="giColPick(2, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">No. MT Yonyou</th><th data-col="3" onclick="giColPick(3, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Tangki</th><th data-col="4" onclick="giColPick(4, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Unit</th><th data-col="5" onclick="giColPick(5, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Penerima (Operator)</th><th data-col="6" onclick="giColPick(6, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">HM/KM</th><th data-col="7" onclick="giColPick(7, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Divisi</th><th data-col="8" onclick="giColPick(8, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Material</th><th data-col="9" onclick="giColPick(9, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Liter</th><th data-col="10" onclick="giColPick(10, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Petugas</th><th data-col="11" onclick="giColPick(11, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">No. GI</th><th data-col="12" onclick="giColPick(12, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Note</th><th data-col="13" onclick="giColPick(13, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Status</th></tr></thead><tbody id="giBody"></tbody></table>
             </div>
           </div>
         </section>
@@ -627,7 +628,7 @@
                 <input type="hidden" id="tankEditId" />
                 <input type="text" id="tankId" placeholder="ID (cth. VT101G)" required class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <input type="text" id="tankName" placeholder="Nama" required class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
-                <select id="tankCat" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="mobile_ft">Fuel Truck (mobile)</option><option value="primer">Primer / Station</option><option value="sekunder">Sekunder</option></select>
+                <select id="tankCat" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="mobile_ft">Fuel Truck (mobile)</option><option value="primer">Primer / Station</option><option value="sekunder">Sekunder</option><option value="trailer">Trailer Tank (BT, transfer)</option></select>
                 <input type="text" id="tankZone" placeholder="Zona utama (F1)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <input type="text" id="tankAreas" placeholder="Area dilayani (F3,F4,F5)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
                 <input type="number" id="tankCap" min="0" placeholder="Kapasitas (L)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
@@ -877,7 +878,7 @@
           </div>
           <div>
             <label class="text-slate-400 block mb-1">Jam Permintaan Pengisian</label>
-            <input type="time" id="modalReqTime" value="07:30" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <input type="text" data-t24 inputmode="numeric" maxlength="5" placeholder="JJ:MM" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="Format 24 jam, contoh 14:30" id="modalReqTime" value="07:30" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
           </div>
           <div>
             <label class="text-slate-400 block mb-1">Nomor HP Bisa Dihubungi</label>
@@ -1083,7 +1084,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!CLOUD && !st.accounts.some(a => a.role === 'ADMIN')) st.accounts.unshift({ email: '', ...LOCAL_ADMIN });
       if (!CLOUD) {
       }
-      st.tanks = (st.tanks || []).map(t => ({ areas: t.category === 'mobile_ft' ? (t.zone === 'F3' ? ['F3', 'F4', 'F5'] : [t.zone]) : [], driver: '', driverPhone: '', plate: '', fuelmanIds: [], meters: [], ...t }));
+      st.tanks = (st.tanks || []).map(t => /^BT\d/i.test(t.id) ? { ...t, category: 'trailer' } : t).map(t => ({ areas: t.category === 'mobile_ft' ? (t.zone === 'F3' ? ['F3', 'F4', 'F5'] : [t.zone]) : [], driver: '', driverPhone: '', plate: '', fuelmanIds: [], meters: [], ...t }));
       st.roleModules = { ...structuredClone(DEFAULT_ROLE_MODULES), ...(st.roleModules || {}) };
       st.docCounterByDate = st.docCounterByDate || {};
       st.schedules = (st.schedules || []).filter(x => x && x.date && x.ftId && Array.isArray(x.stops));
@@ -2000,7 +2001,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 // ===== Rute & Perintah Kerja Fuel Truck =====
     let routeDate = getTodayISO();
     const lineKey = (rid, idx) => `${rid}#${idx}`;
-    const isMobileFT = t => t.category === 'mobile_ft';
+    const isTrailer = t => t.category === 'trailer' || /^BT\d/i.test(t.id);
+    const isMobileFT = t => t.category === 'mobile_ft' && !isTrailer(t);
     const approvedOf = l => l.approvalStatus === 'REJECTED' ? 0 : (Number(l.approvedLiters ?? l.liters) || 0);
     const remainOf = l => l.fillReject ? 0 : Math.max(0, approvedOf(l) - (Number(l.filledLiters) || 0));
     function pickTank(mode, location) {
@@ -2125,7 +2127,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const dEl = document.getElementById('routeDate'); if (dEl && dEl.value !== routeDate) dEl.value = routeDate;
       const canPlan = hasRole('WAREHOUSE'), canFill = hasRole('FUELMAN', 'WAREHOUSE');
       const cands = routeCandidates(routeDate), sk = scheduledKeys(routeDate);
-      const unsched = cands.filter(c => !sk.has(c.key) || !state.tanks.some(t => t.id === sk.get(c.key))).sort(candSort);
+      const unsched = cands.filter(c => !sk.has(c.key) || !state.tanks.some(t => isMobileFT(t) && t.id === sk.get(c.key))).sort(candSort);
       const fts = state.tanks.filter(isMobileFT);
       const station = [];
       state.requests.filter(r => r.status === 'YONYOU_LINKED' && r.date === routeDate).forEach(r => r.lines.forEach((l, idx) => { if (l.mode === 'Station' && approvedOf(l) > 0) station.push({ r, l, idx }); }));
@@ -2137,7 +2139,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const ftOpts = sel => '<option value="">— pilih FT —</option>' + fts.map(t => `<option value="${esc(t.id)}" ${t.id === sel ? 'selected' : ''}>${esc(t.id)}${t.driver ? ' · ' + esc(t.driver) : ''}</option>`).join('');
       const cards = [];
       dateSchedules(routeDate).forEach(sc => {
-        const tank = state.tanks.find(t => t.id === sc.ftId); if (!tank) return;
+        const tank = state.tanks.find(t => t.id === sc.ftId); if (!tank || !isMobileFT(tank)) return;
         const stops = sc.stops.map(k => findCand(routeDate, k)).filter(Boolean);
         if (!stops.length) return;
         const total = stops.reduce((a, c) => a + remainOf(c.l), 0);
@@ -2264,9 +2266,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const giDivisi = t => String(t.division || t.divisi || (state.requests.find(x => x.id === txReqId(t)) || {}).division || '').trim().toUpperCase();
     const giOperator = t => { const r = state.requests.find(x => x.id === txReqId(t)), l = r && (r.lines || []).find(x => x.unitCode === t.unit); return String(t.operator || (l && l.operator) || ''); };
     const giHm = t => Number(t.hmKm) > 0 ? String(t.hmKm).replace('.', ',') : '';
-    const giWhen = t => t.ts ? new Date(t.ts).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : t.date;
+    // Jam selalu 24 jam: "730", "0730", "7.30" -> "07:30"
+    function norm24(v) {
+      const x = String(v || '').trim(), m = x.match(/^(\d{1,2})[:.]?(\d{2})$/) || x.match(/^(\d{1,2})$/);
+      if (!m || Number(m[1]) > 23 || Number(m[2] || 0) > 59) return x;
+      return `${m[1].padStart(2, '0')}:${m[2] || '00'}`;
+    }
+    document.addEventListener('change', e => { if (e.target.matches && e.target.matches('input[data-t24]')) e.target.value = norm24(e.target.value); }, true);
+    const jam24 = t => t.time ? norm24(t.time) : t.ts ? new Date(t.ts).toTimeString().slice(0, 5) : '';
+    const giWhen = t => `${String(t.date || '').split('-').reverse().join('/')} ${jam24(t)}`.trim();
     // Urutan sama dengan judul kolom tabel
-    const GI_COPY = [giWhen, t => txReqId(t), t => giYonyou(t), t => t.unit, t => giOperator(t), t => giHm(t), giDivisi, t => t.tankId, t => txMat(t), t => String(t.litersOut).replace('.', ','), t => t.fuelman, t => t.giNo, t => t.note, t => hasGi(t) ? 'SUDAH GI' : 'BELUM GI'];
+    const GI_COPY = [giWhen, t => txReqId(t), t => giYonyou(t), t => t.tankId, t => t.unit, t => giOperator(t), t => giHm(t), giDivisi, t => txMat(t), t => String(t.litersOut).replace('.', ','), t => t.fuelman, t => t.giNo, t => t.note, t => hasGi(t) ? 'SUDAH GI' : 'BELUM GI'];
     const giCols = new Set();
     let giRows = [];
     // Pilih sel seperti Excel: klik 1 sel, seret / Shift+klik untuk blok, klik judul untuk 1 kolom
@@ -2356,8 +2366,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       giSel.forEach(r => { if (!shown.has(r)) giSel.delete(r); });
       body.innerHTML = rows.slice(0, 300).map(t => {
         const st = hasGi(t) ? ['SUDAH GI', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'] : ['BELUM GI', 'bg-amber-500/15 text-amber-300 border-amber-500/30'];
-        const when = t.ts ? new Date(t.ts).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : t.date;
-        return `<tr><td class="py-2 px-2"><input type="checkbox" data-sel="${esc(t.tx_ref)}" onchange="giPick(this.dataset.sel, this.checked)" ${giSel.has(t.tx_ref) ? 'checked' : ''} ${can ? '' : 'disabled'} /></td><td class="py-2 px-2 whitespace-nowrap">${esc(when)}</td><td class="py-2 px-2 font-mono text-[10px]">${esc(txReqId(t))}</td><td class="py-2 px-2 font-mono text-emerald-300 whitespace-nowrap">${esc(giYonyou(t) || '-')}</td><td class="py-2 px-2 font-mono font-semibold text-white">${esc(t.unit)}</td><td class="py-2 px-2">${esc(giOperator(t) || '-')}</td><td class="py-2 px-2 text-right font-mono">${esc(giHm(t) || '-')}</td><td class="py-2 px-2">${esc(giDivisi(t) || '-')}</td><td class="py-2 px-2 font-mono text-sky-300">${esc(t.tankId)}</td><td class="py-2 px-2">${esc(txMat(t))}</td><td class="py-2 px-2 text-right font-mono text-amber-300">${esc(t.litersOut)} L</td><td class="py-2 px-2">${esc(t.fuelman || '-')}</td><td class="py-2 px-2"><div class="flex gap-1"><input type="text" data-gi="${esc(t.tx_ref)}" value="${esc(t.giNo || '')}" placeholder="No. GI" ${can ? '' : 'disabled'} class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono disabled:opacity-50" /><button data-id="${esc(t.tx_ref)}" onclick="saveGi(this.dataset.id)" ${can ? '' : 'disabled'} class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] disabled:opacity-40">${t.giNo ? 'Ubah' : 'Simpan'}</button></div></td><td class="py-2 px-2 text-slate-300" style="min-width:12rem;white-space:normal">${esc(t.note || '-')}</td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${st[1]}">${st[0]}</span></td></tr>`;
+        const when = giWhen(t);
+        return `<tr><td class="py-2 px-2"><input type="checkbox" data-sel="${esc(t.tx_ref)}" onchange="giPick(this.dataset.sel, this.checked)" ${giSel.has(t.tx_ref) ? 'checked' : ''} ${can ? '' : 'disabled'} /></td><td class="py-2 px-2 whitespace-nowrap">${esc(when)}</td><td class="py-2 px-2 font-mono text-[10px]">${esc(txReqId(t))}</td><td class="py-2 px-2 font-mono text-emerald-300 whitespace-nowrap">${esc(giYonyou(t) || '-')}</td><td class="py-2 px-2 font-mono text-sky-300">${esc(t.tankId)}</td><td class="py-2 px-2 font-mono font-semibold text-white">${esc(t.unit)}</td><td class="py-2 px-2">${esc(giOperator(t) || '-')}</td><td class="py-2 px-2 text-right font-mono">${esc(giHm(t) || '-')}</td><td class="py-2 px-2">${esc(giDivisi(t) || '-')}</td><td class="py-2 px-2">${esc(txMat(t))}</td><td class="py-2 px-2 text-right font-mono text-amber-300">${esc(t.litersOut)} L</td><td class="py-2 px-2">${esc(t.fuelman || '-')}</td><td class="py-2 px-2"><div class="flex gap-1"><input type="text" data-gi="${esc(t.tx_ref)}" value="${esc(t.giNo || '')}" placeholder="No. GI" ${can ? '' : 'disabled'} class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono disabled:opacity-50" /><button data-id="${esc(t.tx_ref)}" onclick="saveGi(this.dataset.id)" ${can ? '' : 'disabled'} class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] disabled:opacity-40">${t.giNo ? 'Ubah' : 'Simpan'}</button></div></td><td class="py-2 px-2 text-slate-300" style="min-width:12rem;white-space:normal">${esc(t.note || '-')}</td><td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${st[1]}">${st[0]}</span></td></tr>`;
       }).join('') || '<tr><td colspan="15" class="py-5 text-center text-slate-500">Tidak ada transaksi pada filter ini</td></tr>';
       giColMark(); giSelInfo();
     }
@@ -2374,7 +2384,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const MI = {
       IN: { time: 'Jam', tank: 'Tangki Penerima', mat: 'Material', liters: 'Liter', unit: 'Sumber / Supplier', po: 'No. PO', mt: 'No. Dokumen', note: 'Note' },
       OUT: { time: 'Jam', tank: 'Tangki', mat: 'Material', liters: 'Liter', unit: 'Unit / Alat', hm: 'HM/KM', operator: 'Operator', divisi: 'Divisi', zone: 'Lokasi', mt: 'No. MT', gi: 'No. GI', note: 'Note' },
-      TRANSFER: { time: 'Jam', tank: 'Tangki ASAL', dest: 'Tangki TUJUAN', mat: 'Material', liters: 'Liter', mt: 'No. Dokumen', note: 'Note' }
+      TRANSFER: { time: 'Jam', tank: 'Tangki ASAL', dest: 'Tangki TUJUAN', mat: 'Material', liters: 'Liter', via: 'Via BT (opsional)', operator: 'Penerima (Driver FT)', mt: 'No. Dokumen', note: 'Note' }
     };
     const MI_INFO = { IN: ['#047857', 'BBM MASUK ke tangki (dari supplier). Stok bertambah.'], OUT: ['#c2410c', 'BBM KELUAR ke unit/alat. Stok berkurang dan dihitung konsumsi.'], TRANSFER: ['#4338ca', 'Pindah antar tangki. Asal berkurang, tujuan bertambah, TIDAK dihitung konsumsi.'] };
     let miMode = 'OUT';
@@ -2391,6 +2401,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const miKeys = () => Object.keys(MI[miMode]).filter(k => !miHidden(k));
     function miTanks() {
       const opt = (v, label) => `<option value="${esc(v)}">${esc(label || '')}</option>`;
+      let via = document.getElementById('miViaList');
+      if (!via) { via = document.createElement('datalist'); via.id = 'miViaList'; document.body.appendChild(via); }
+      via.innerHTML = state.tanks.filter(t => isTrailer(t)).map(t => opt(t.id, t.name)).join('');
       document.getElementById('miTankList').innerHTML = state.tanks.map(t => t.id).sort().map(id => opt(id)).join('');
       document.getElementById('miUnitList').innerHTML = state.units.map(u => opt(u.code, u.name)).join('');
       const day = document.getElementById('miDay'); day.max = getTodayISO(); if (!day.value) day.value = getTodayISO();
@@ -2434,7 +2447,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const css = 'bg-slate-950 border border-slate-700 rounded px-1 py-1';
       const mats = [...new Set(state.tanks.flatMap(tankMats))].sort();
       const field = k => k === 'mat' ? `<select data-k="mat" class="${css}"><option value=""></option>${mats.map(m => `<option>${esc(m)}</option>`).join('')}</select>`
-        : `<input data-k="${k}" ${k === 'time' ? 'type="time"' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' ? `list="${miMode === 'OUT' ? 'miUnitList' : 'miSumberList'}" placeholder="ketik / pilih"` : k === 'divisi' ? 'list="miDivList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
+        : `<input data-k="${k}" ${k === 'time' ? 'type="text" data-t24 inputmode="numeric" maxlength="5" placeholder="JJ:MM"' : k === 'via' ? 'list="miViaList" placeholder="BT..."' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' ? `list="${miMode === 'OUT' ? 'miUnitList' : 'miSumberList'}" placeholder="ketik / pilih"` : k === 'divisi' ? 'list="miDivList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
       miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miHidden(k) ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}</tr>`.repeat(n));
     }
     // Pindah sel dengan tombol panah pada form input dan list GI
@@ -2446,8 +2459,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const vert = e.key === 'ArrowUp' || e.key === 'ArrowDown', dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
       if (vert && el.dataset.typed) return; // sedang memilih dari daftar saran
       if (!vert) {
-        if (el.type === 'time') return; // kiri/kanan dipakai pindah jam-menit
-        const p = el.selectionStart, q = el.selectionEnd, len = (el.value || '').length;
+                const p = el.selectionStart, q = el.selectionEnd, len = (el.value || '').length;
         if (typeof p === 'number' && !(p === 0 && q === len) && !(p === q && p === (dir > 0 ? len : 0))) return;
       }
       const td = el.closest('td'), tr = td.parentElement;
@@ -2492,6 +2504,42 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       } catch (e) { showToast('Gagal download: ' + (e.message || e), 'error'); }
     }
+    // ===== Download data GI untuk divisi (satu sheet per divisi) =====
+    async function giDivisiDownload() {
+      const list = giSel.size ? giRows.filter(t => giSel.has(t.tx_ref)) : giRows;
+      if (!list.length) return showToast('Tidak ada data sesuai filter', 'warn');
+      const noGi = list.filter(t => !hasGi(t)).length;
+      if (noGi && !confirm(`${noGi} baris belum punya No. GI. Tetap download?`)) return;
+      try {
+        if (!window.ExcelJS) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+        const wb = new ExcelJS.Workbook(), groups = new Map();
+        [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)) || jam24(a).localeCompare(jam24(b))).forEach(t => {
+          const d = (giDivisi(t) || 'TANPA DIVISI').replace(/[\\\/?*\[\]:']/g, '-').slice(0, 31);
+          if (!groups.has(d)) groups.set(d, []);
+          groups.get(d).push(t);
+        });
+        const head = ['Material', 'Tanggal', 'Kode tanki', 'Unit', 'HM', 'IN (Liter)', 'Out (Liter)', 'Note', 'Devisi', 'Time', 'Received', 'No. MT', 'No. GI'];
+        const widths = [10, 13, 13, 16, 11, 12, 12, 24, 12, 9, 22, 18, 18];
+        const line = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+        [...groups.keys()].sort().forEach(d => {
+          const ws = wb.addWorksheet(d, { views: [{ state: 'frozen', ySplit: 1 }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+          ws.columns = widths.map(width => ({ width }));
+          ws.addRow(head);
+          groups.get(d).forEach(t => ws.addRow([txMat(t), new Date(t.date + 'T00:00:00Z'), t.tankId, t.unit, Number(t.hmKm) || null, Number(t.litersIn) || null, Number(t.litersOut) || null, t.note || '', giDivisi(t), jam24(t), giOperator(t), giYonyou(t), hasGi(t) ? t.giNo : '']));
+          ws.eachRow((row, n) => row.eachCell({ includeEmpty: true }, (c, col) => {
+            c.border = { top: line, bottom: line, left: line, right: line };
+            if (n === 1) { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8DEF8' } }; c.font = { bold: true }; c.alignment = { horizontal: 'center' }; return; }
+            if (col === 2) { c.numFmt = 'dd-mmm-yy'; c.alignment = { horizontal: 'center' }; }
+            if (col === 10) c.alignment = { horizontal: 'center' };
+          }));
+          ws.autoFilter = { from: 'A1', to: 'M1' };
+        });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        a.download = `Data_GI_Divisi_${document.getElementById('giFrom').value}_sd_${document.getElementById('giTo').value}.xlsx`;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } catch (e) { showToast('Gagal download: ' + (e.message || e), 'error'); }
+    }
     // ===== Edit transaksi manual per tanggal & tangki =====
     const ED_FIELDS = [['time', 'Jam'], ['liters', 'Liter'], ['unit', 'Unit / Sumber'], ['hmKm', 'HM/KM'], ['operator', 'Operator'], ['division', 'Divisi'], ['zone', 'Lokasi'], ['yonyouDoc', 'No. MT'], ['giNo', 'No. GI'], ['note', 'Note']];
     async function renderEdit() {
@@ -2504,9 +2552,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const tr = t.type === 'TRANSFER';
         return `<tr data-ref="${esc(t.tx_ref)}"><td>${tr ? 'TRANSFER' : Number(t.litersIn) > 0 ? 'IN' : 'OUT'}</td>${ED_FIELDS.map(([k]) => {
           const v = k === 'liters' ? Number(t.litersIn) || Number(t.litersOut) || 0 : k === 'hmKm' ? t.hmKm || '' : t[k] || '';
-          const lock = tr && !['time', 'liters', 'yonyouDoc', 'note'].includes(k);
+          const lock = tr && !['time', 'liters', 'yonyouDoc', 'note', 'operator'].includes(k);
           const list = k === 'unit' ? (Number(t.litersIn) > 0 ? 'miSumberList' : 'miUnitList') : k === 'division' ? 'miDivList' : '';
-          return `<td><input data-f="${k}" ${k === 'time' ? 'type="time"' : ''} ${list ? `list="${list}" onfocus="this.dataset.old = this.value; this.placeholder = this.value; this.value = ''" onblur="if (!this.value) this.value = this.dataset.old"` : ''} value="${esc(v)}" ${lock ? 'disabled' : ''} class="${k === 'unit' ? 'w-36' : 'w-24'} bg-slate-950 border border-slate-700 rounded px-1 py-1 disabled:opacity-50" /></td>`;
+          return `<td><input data-f="${k}" ${k === 'time' ? 'type="text" data-t24 inputmode="numeric" maxlength="5" placeholder="JJ:MM"' : ''} ${list ? `list="${list}" onfocus="this.dataset.old = this.value; this.placeholder = this.value; this.value = ''" onblur="if (!this.value) this.value = this.dataset.old"` : ''} value="${esc(v)}" ${lock ? 'disabled' : ''} class="${k === 'unit' ? 'w-36' : 'w-24'} bg-slate-950 border border-slate-700 rounded px-1 py-1 disabled:opacity-50" /></td>`;
         }).join('')}<td><button type="button" onclick="saveEdit(this.closest('tr'))" class="px-2 py-1 rounded bg-indigo-600 text-white">Simpan</button></td></tr>`;
       }).join('')}</tbody></table>`;
     }
@@ -2515,6 +2563,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const t = state.transactions.find(x => x.tx_ref === row.dataset.ref && x.manual); if (!t) return showToast('Transaksi tidak ditemukan, buka ulang', 'warn');
       const val = k => row.querySelector(`[data-f="${k}"]`).value.trim();
       const liters = miNum(val('liters')); if (!(liters > 0)) return showToast('Liter harus lebih dari 0', 'warn');
+      if (val('time') && !/^([01]\d|2[0-3]):[0-5]\d$/.test(norm24(val('time')))) return showToast('Jam harus format 24 jam, contoh 14:30', 'warn');
       const transfer = t.type === 'TRANSFER', unit = transfer ? t.unit : val('unit').toUpperCase();
       if (!unit) return showToast('Unit / sumber wajib diisi', 'warn');
       if (!transfer && unit !== t.unit) {
@@ -2533,7 +2582,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           if (!ledger) adjustMat(tank, x.material, delta);
           else { const o = ledger[tank.id] = ledger[tank.id] || {}; o[ledgerKey(x.material)] = (o[ledgerKey(x.material)] || 0) + delta; }
         }
-        Object.assign(x, { [isIn ? 'litersIn' : 'litersOut']: liters, time: val('time'), ts: new Date(`${x.date}T${(val('time') || '00:00').padStart(5, '0')}:00`).getTime(), note: val('note'), yonyouDoc: val('yonyouDoc').toUpperCase(), editedBy: getActiveAccount().name, editedAt: new Date().toISOString() });
+        Object.assign(x, { [isIn ? 'litersIn' : 'litersOut']: liters, time: val('time'), ts: new Date(`${x.date}T${(val('time') || '00:00').padStart(5, '0')}:00`).getTime(), note: val('note'), yonyouDoc: val('yonyouDoc').toUpperCase(), ...(transfer ? { operator: val('operator') } : {}), editedBy: getActiveAccount().name, editedAt: new Date().toISOString() });
         if (!transfer) Object.assign(x, { unit, hmKm: miNum(val('hmKm') || '0') || 0, operator: val('operator'), division: val('division'), zone: val('zone'), giNo: val('giNo').toUpperCase() });
       });
       ledgerAt = Date.now();
@@ -2609,7 +2658,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const mats = new Set(state.tanks.flatMap(tankMats)), errors = [], items = [], used = [];
       const mode = miMode;
       [...miBody().rows].forEach((tr, i) => {
-        const r = { type: mode, dest: '', unit: '', hm: '', zone: '', fuelman: document.getElementById('miFuel').value.trim(), mt: '', gi: '', po: '', note: '', operator: '', divisi: '' }; Object.keys(MI[mode]).forEach(k => r[k] = tr.querySelector(`[data-k="${k}"]`).value.trim());
+        const r = { type: mode, dest: '', unit: '', hm: '', zone: '', fuelman: document.getElementById('miFuel').value.trim(), mt: '', gi: '', po: '', note: '', operator: '', divisi: '', via: '' }; Object.keys(MI[mode]).forEach(k => r[k] = tr.querySelector(`[data-k="${k}"]`).value.trim());
+        if (r.time) r.time = norm24(r.time);
         if (!Object.keys(MI[mode]).some(k => r[k])) return;
         if (miTankId) { r.tank = miTankId; r.mat = document.getElementById('miMatTop').value; }
         const date = miDate(document.getElementById('miDay').value), liters = miNum(r.liters), mat = r.mat.toUpperCase();
@@ -2640,7 +2690,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const warn = [], net = {}, rows = [], seen = state.transactions.slice();
         const by = getActiveAccount().name, stamp = Date.now();
         items.forEach(({ r, date, liters, mat, tank, dest, no }) => {
-          const base = { ts: new Date(`${date}T${(r.time || '00:00').padStart(5, '0')}:00`).getTime(), date, time: r.time, material: mat, blockLc: '-', hmKm: miNum(r.hm || '0') || 0, zone: r.zone, fuelman: r.fuelman, operator: r.operator, division: r.divisi, note: r.note, poNo: r.po.toUpperCase(), yonyouDoc: r.mt.toUpperCase(), manual: true, createdBy: by, createdAt: new Date().toISOString() };
+          const base = { ts: new Date(`${date}T${(r.time || '00:00').padStart(5, '0')}:00`).getTime(), date, time: r.time, material: mat, blockLc: '-', hmKm: miNum(r.hm || '0') || 0, zone: r.zone, fuelman: r.fuelman, operator: r.operator, division: r.divisi, note: [r.via && `via ${r.via.toUpperCase()}`, r.note].filter(Boolean).join(' · '), poNo: r.po.toUpperCase(), yonyouDoc: r.mt.toUpperCase(), manual: true, createdBy: by, createdAt: new Date().toISOString() };
           const add = (suffix, t, type, unit, litersIn, litersOut) => {
             const tx = { ...base, tx_ref: `MAN-${stamp}-${no}${suffix}`, tankId: t.id, type, unit, litersIn, litersOut, ...(litersOut && r.gi ? { giNo: r.gi.toUpperCase() } : {}) };
             if (seen.some(x => x.date === date && x.tankId === t.id && Number(x.litersIn || 0) === litersIn && Number(x.litersOut || 0) === litersOut && String(x.unit).toUpperCase() === unit.toUpperCase())) warn.push(`Baris ${no}: mirip transaksi yang sudah ada`);
@@ -3247,19 +3297,26 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function resetTankForm() {
       document.getElementById('tankForm').reset(); document.getElementById('tankEditId').value = '';
       document.getElementById('tankId').readOnly = false; document.getElementById('tankStock').disabled = false;
-      document.getElementById('tankSubmitBtn').textContent = 'Simpan tangki'; renderTankMatGrid(null); setFormModal('tankForm', false);
+      document.getElementById('tankSubmitBtn').textContent = 'Simpan tangki'; renderTankMatGrid(null); tankFormFields(); setFormModal('tankForm', false);
     }
     function openTankForm() {
       if (!requireRole(['ADMIN'], 'Kelola Tangki & FT')) return;
       resetTankForm(); document.getElementById('tankFormTitle').textContent = 'Tambah Tangki / FT'; document.getElementById('tankCodeRow').classList.add('hidden'); setFormModal('tankForm', true); document.getElementById('tankId').focus();
     }
+    // Trailer tank (BT) tidak butuh pengaturan fuel truck: area layanan, plat, driver
+    function tankFormFields() {
+      const cat = document.getElementById('tankCat');
+      if (/^BT\d/i.test(document.getElementById('tankId').value.trim())) cat.value = 'trailer';
+      ['tankAreas', 'tankPlate', 'tankDriver', 'tankDriverPhone'].forEach(id => document.getElementById(id).classList.toggle('hidden', cat.value === 'trailer'));
+    }
+    ['tankCat', 'tankId'].forEach(id => document.getElementById(id).addEventListener('change', tankFormFields));
     function editTank(id) {
       if (!requireRole(['ADMIN'], 'Kelola Tangki & FT')) return;
       const t = state.tanks.find(x => x.id === id); if (!t) return;
       const g = (k, v) => { document.getElementById(k).value = v ?? ''; };
       g('tankEditId', t.id); g('tankId', t.id); g('tankName', t.name); g('tankCat', t.category); g('tankZone', t.zone); g('tankAreas', (t.areas || []).join(',')); g('tankCap', t.capacity); g('tankStock', tankStock(t)); g('tankPlate', t.plate); g('tankDriver', t.driver); g('tankDriverPhone', t.driverPhone);
       [...document.getElementById('tankFuelmen').options].forEach(o => { o.selected = (t.fuelmanIds || []).includes(o.value); });
-      document.getElementById('tankId').readOnly = true; document.getElementById('tankStock').disabled = true; renderTankMatGrid(t);
+      document.getElementById('tankId').readOnly = true; document.getElementById('tankStock').disabled = true; renderTankMatGrid(t); tankFormFields();
       document.getElementById('tankSubmitBtn').textContent = 'Simpan perubahan'; document.getElementById('tankFormTitle').textContent = 'Edit Tangki / FT'; document.getElementById('tankCodeRow').classList.remove('hidden'); document.getElementById('tankCodeVal').textContent = t.scanCode ? fmtCode(t.scanCode) : '(dibuat saat cetak)'; setFormModal('tankForm', true);
     }
     function deleteTank(id) {
@@ -3428,7 +3485,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
 function tankGroups() {
       const out = [];
-      [['primer', 'Station / Primer'], ['sekunder', 'Sekunder'], ['mobile_ft', 'Mobile (Fuel Truck)']].forEach(([cat, label]) => {
+      [['primer', 'Station / Primer'], ['sekunder', 'Sekunder'], ['mobile_ft', 'Mobile (Fuel Truck)'], ['trailer', 'Trailer Tank (Transfer)']].forEach(([cat, label]) => {
         const items = state.tanks.filter(t => t.category === cat).sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id), 'id', { numeric: true, sensitivity: 'base' }));
         if (items.length) { out.push({ hdr: `${label} (${items.length})` }); out.push(...items); }
       });
@@ -3539,7 +3596,7 @@ function renderMaster() {
       if (!/^https?:\/\//i.test(base)) return showToast('Isi dulu "URL aplikasi" (https://...) di atas tabel tangki agar QR bisa dibuka dari kamera HP.', 'warn');
       const list = ids ? state.tanks.filter(t => ids.includes(t.id)) : tankGroups().filter(t => !t.hdr);
       if (!list.length) return showToast('Belum ada tangki untuk dicetak', 'warn');
-      const catL = { primer: 'STATION / PRIMER', sekunder: 'SEKUNDER', mobile_ft: 'MOBILE / FUEL TRUCK' };
+      const catL = { primer: 'STATION / PRIMER', sekunder: 'SEKUNDER', mobile_ft: 'MOBILE / FUEL TRUCK', trailer: 'TRAILER TANK / TRANSFER' };
       const css = '.lbls{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.lbl{border:1px dashed #666;padding:4mm;text-align:center;break-inside:avoid;page-break-inside:avoid}.lbl .co{font-size:9px;color:#444}.lbl .id{font:bold 26px monospace;margin-top:1mm}.lbl .nm{font-size:11px}.lbl .ct{font-size:9px;letter-spacing:1px;color:#444;margin-bottom:2mm}.lbl svg{display:block;width:42mm;height:42mm;margin:0 auto}.lbl .mt{font-size:10px;margin-top:1mm}.lbl .cd{font-size:9px;color:#444;margin-top:2mm}.lbl .code{font:bold 18px monospace;letter-spacing:4px}.lbl .ft{font-size:8px;color:#666;margin-top:1mm;word-break:break-all}';
       openPrintWindow('Label QR Tangki', `<style>${css}</style><div class="lbls">${list.map(t => `<div class="lbl"><div class="co">${esc(COMPANY.name)}</div><div class="id">${esc(t.id)}</div><div class="nm">${esc(t.name || '')}</div><div class="ct">${esc(catL[t.category] || '')}</div>${qrSvg(tankUrl(t))}<div class="mt">${esc(tankMats(t).join(' · '))}</div><div class="cd">KODE CADANGAN (jika QR tidak terbaca)</div><div class="code">${esc(fmtCode(t.scanCode))}</div><div class="ft">Scan dengan kamera HP, login, lalu isi transaksi tangki<br>${esc(tankUrl(t))}</div></div>`).join('')}</div>`);
     }
