@@ -186,6 +186,7 @@
             <button data-tab="print" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap text-[11px]">🖨️ Cetak Timesheet</button>
             <button data-tab="manual" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap text-[11px]">✍️ Input Manual</button>
             <button data-tab="divisi" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap text-[11px]">🏢 DB Divisi</button>
+            <button data-tab="opname" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap text-[11px]">📋 Perintah Stock Opname</button>
           </div>
         </div>
         <button data-tab="timesheet" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">📋 Fuelman & TS</button>
@@ -577,8 +578,19 @@
           <div class="panel rounded-xl p-3 text-[11px] space-y-2">
             <div class="text-sm font-bold text-white">✏️ Edit Transaksi Manual</div>
             <div class="flex flex-wrap items-center gap-2"><b>Tanggal:</b><input type="date" id="edDay" onchange="renderEdit()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><b>Tangki:</b><input id="edTank" list="miTankList" onchange="renderEdit()" placeholder="Ketik ID tangki" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><button type="button" onclick="renderEdit()" class="px-3 py-1 rounded bg-sky-600 text-white">Buka</button></div>
+            <div class="flex flex-wrap items-center gap-2"><b>Salah tanggal? Centang baris, lalu pindahkan ke:</b><input type="date" id="edNewDay" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><button type="button" onclick="edMoveDate()" class="px-3 py-1 rounded bg-amber-600 text-white font-bold">Pindah tanggal</button></div>
             <div id="edList" class="overflow-x-auto"></div>
           </div>
+        </section>
+
+        <section id="tab-opname" class="tab-panel hidden space-y-3 text-[11px]">
+          <div class="panel rounded-xl p-3 space-y-2">
+            <div class="text-sm font-bold text-white">📋 Perintah Stock Opname</div>
+            <div class="flex flex-wrap items-center gap-2"><b>Tanggal:</b><input type="date" id="soDay" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><input id="soWho" placeholder="Petugas opname" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><input id="soNote" placeholder="Catatan (opsional)" class="w-64 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /></div>
+            <b>Tangki yang diopname:</b><div id="soTanks" class="flex flex-wrap gap-3"></div>
+            <button type="button" onclick="soCreate()" class="px-3 py-1 rounded bg-emerald-600 text-white font-bold">Buat perintah</button>
+          </div>
+          <div id="soBody" class="space-y-3"></div>
         </section>
 
         <!-- SECTION 6: MASTER DATABASE -->
@@ -1161,7 +1173,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function isViewer() { const a = getActiveAccount(); return !!a && a.role === 'MANAJEMEN'; }
     function moduleAllowed(key) {
       if (key === 'detail') key = 'report'; // akses sama dengan Report Transaksi
-      if (key === 'print' || key === 'manual' || key === 'divisi') key = 'gi'; // submenu Admin
+      if (key === 'print' || key === 'manual' || key === 'divisi' || key === 'opname') key = 'gi'; // submenu Admin
       const acc = getActiveAccount();
       if (!acc) return false;
       if (acc.role === 'ADMIN' || acc.role === 'MANAJEMEN') return true; // Manajemen: lihat semua menu
@@ -1181,6 +1193,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (tab === 'gi') renderGi();
       if (tab === 'manual') { miTanks(); miShow(miMode); loadDivisions(); }
       if (tab === 'divisi') loadDivisions(true);
+      if (tab === 'opname') soOpen();
       if (tab === 'dispatch') renderWhRequests();
       if (tab === 'calib') openCalib(); else renderCalib();
       if (tab === 'ft') { document.getElementById('ftList').innerHTML = ''; renderFtSetup(); }
@@ -2469,7 +2482,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function miShow(mode) {
       miMode = mode;
       const box = document.getElementById('miForms');
-      if (!box.children.length) box.innerHTML = Object.entries(MI).map(([m, c]) => `<table id="miTbl-${m}" class="tbl text-left"><thead><tr>${Object.values(c).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody id="miBody-${m}"></tbody></table>`).join('');
+      if (!box.children.length) box.innerHTML = Object.entries(MI).map(([m, c]) => `<table id="miTbl-${m}" class="tbl text-left"><thead><tr>${Object.values(c).map(h => `<th>${h}</th>`).join('')}<th></th></tr></thead><tbody id="miBody-${m}"></tbody></table>`).join('');
       Object.keys(MI).forEach(m => {
         document.getElementById('miTbl-' + m).style.display = m === mode ? '' : 'none';
         const b = document.getElementById('miTab-' + m), on = m === mode;
@@ -2490,7 +2503,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const mats = [...new Set(state.tanks.flatMap(tankMats))].sort();
       const field = k => k === 'mat' ? `<select data-k="mat" class="${css}"><option value=""></option>${mats.map(m => `<option>${esc(m)}</option>`).join('')}</select>`
         : `<input data-k="${k}" ${k === 'time' ? 'type="text" data-t24 inputmode="numeric" maxlength="5" placeholder="JJ:MM"' : k === 'via' ? 'list="miViaList" placeholder="BT..."' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' ? `list="${miMode === 'OUT' ? 'miUnitList' : 'miSumberList'}" placeholder="ketik / pilih"` : k === 'divisi' ? 'list="miDivList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
-      miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miHidden(k) ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}</tr>`.repeat(n));
+      miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miHidden(k) ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}<td><button type="button" tabindex="-1" title="Hapus baris" aria-label="Hapus baris" onclick="miDel(this)" class="px-2 py-1 rounded bg-rose-600 text-white font-bold">✕</button></td></tr>`.repeat(n));
+    }
+    function miDel(btn) {
+      const tr = btn.closest('tr');
+      if ([...tr.querySelectorAll('input,select')].some(i => i.value.trim()) && !confirm('Hapus baris yang sudah terisi ini?')) return;
+      tr.remove(); document.getElementById('miMsg').textContent = '';
+      if (!miBody().rows.length) { miAdd(1); miShow(miMode); }
     }
     // Pindah sel dengan tombol panah pada form input dan list GI
     document.addEventListener('input', e => { if (e.target.list) e.target.dataset.typed = '1'; });
@@ -2590,9 +2609,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       await ensureTxRange(day.slice(0, 7), day.slice(0, 7));
       const list = state.transactions.filter(t => t.manual && t.date === day && t.tankId === id).sort((a, b) => (a.ts || 0) - (b.ts || 0));
       if (!list.length) return box.innerHTML = '<div class="text-slate-400">Tidak ada transaksi manual pada tanggal dan tangki ini.</div>';
-      box.innerHTML = `<table class="tbl text-left"><thead><tr><th>Jenis</th>${ED_FIELDS.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${list.map(t => {
+      box.innerHTML = `<table class="tbl text-left"><thead><tr><th><input type="checkbox" title="Pilih semua" onchange="document.querySelectorAll('#edList .ed-pick').forEach(c => c.checked = this.checked)" /></th><th>Jenis</th>${ED_FIELDS.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${list.map(t => {
         const tr = t.type === 'TRANSFER';
-        return `<tr data-ref="${esc(t.tx_ref)}"><td>${tr ? 'TRANSFER' : Number(t.litersIn) > 0 ? 'IN' : 'OUT'}</td>${ED_FIELDS.map(([k]) => {
+        return `<tr data-ref="${esc(t.tx_ref)}"><td><input type="checkbox" class="ed-pick" /></td><td>${tr ? 'TRANSFER' : Number(t.litersIn) > 0 ? 'IN' : 'OUT'}</td>${ED_FIELDS.map(([k]) => {
           const v = k === 'liters' ? Number(t.litersIn) || Number(t.litersOut) || 0 : k === 'hmKm' ? t.hmKm || '' : t[k] || '';
           const lock = tr && !['time', 'liters', 'yonyouDoc', 'note', 'operator'].includes(k);
           const list = k === 'unit' ? (Number(t.litersIn) > 0 ? 'miSumberList' : 'miUnitList') : k === 'division' ? 'miDivList' : '';
@@ -2629,6 +2648,83 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       });
       ledgerAt = Date.now();
       saveState(); renderAll(); renderEdit(); miInfo(); showToast('Perubahan disimpan', 'success');
+    }
+    async function edMoveDate() {
+      if (!requireRole(['ADMIN_WH'], 'Koreksi tanggal transaksi')) return;
+      const to = miDate(document.getElementById('edNewDay').value), from = document.getElementById('edDay').value;
+      const refs = [...document.querySelectorAll('#edList .ed-pick:checked')].map(c => c.closest('tr').dataset.ref);
+      if (!refs.length) return showToast('Centang baris yang salah tanggal', 'warn');
+      if (!to || to === from) return showToast('Isi tanggal yang benar (tidak boleh melebihi hari ini)', 'warn');
+      await ensureTxRange(to.slice(0, 7), to.slice(0, 7));
+      const base = r => r.replace(/-[AB]$/, ''), keys = new Set(refs.map(base));
+      const list = state.transactions.filter(t => t.manual && keys.has(base(t.tx_ref))); // transfer: dua sisi ikut pindah
+      const same = t => state.transactions.some(x => x.date === to && x.tankId === t.tankId && Number(x.litersIn || 0) === Number(t.litersIn || 0) && Number(x.litersOut || 0) === Number(t.litersOut || 0) && x.unit === t.unit);
+      const dup = list.filter(same).length, gi = list.filter(t => t.giNo).length;
+      if (!confirm(`Pindahkan ${refs.length} baris dari ${from} ke ${to}?${dup ? `\n\nPERINGATAN: ${dup} transaksi mirip sudah ada di ${to} (bisa dobel).` : ''}${gi ? `\n\n${gi} transaksi sudah ber-No. GI. Sesuaikan juga tanggalnya di Yonyou.` : ''}`)) return;
+      list.forEach(t => Object.assign(t, { date: to, ts: new Date(`${to}T${(t.time || '00:00').padStart(5, '0')}:00`).getTime(), editedBy: getActiveAccount().name, editedAt: new Date().toISOString() }));
+      saveState(); renderAll(); miInfo();
+      document.getElementById('edDay').value = to; renderEdit();
+      showToast(`${refs.length} baris dipindah ke ${to}`, 'success');
+    }
+    // ===== Perintah Stock Opname (fms_meta id 'opname') =====
+    let soList = [];
+    const soNum = v => Number(v || 0).toLocaleString('id-ID');
+    const soTgl = d => String(d).split('-').reverse().join('/');
+    async function soLoad() {
+      if (CLOUD) {
+        const { data, error } = await sb.from('fms_meta').select('data').eq('id', 'opname');
+        if (error) { showToast('Gagal memuat stock opname: ' + error.message, 'error'); return false; }
+        soList = data[0]?.data?.list || [];
+      } else soList = lsGet('fms_opname', []);
+      soRender(); return true;
+    }
+    async function soWrite(change) {
+      if (!requireRole(['ADMIN_WH'], 'Perintah stock opname') || !await soLoad()) return false;
+      const list = change(soList);
+      if (CLOUD) {
+        const { error } = await sb.from('fms_meta').upsert({ id: 'opname', data: { list } });
+        if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); return false; }
+      } else if (!lsSet('fms_opname', list)) { showToast('Penyimpanan browser penuh', 'error'); return false; }
+      soList = list; soRender(); return true;
+    }
+    function soOpen() {
+      const day = document.getElementById('soDay'); if (!day.value) day.value = getTodayISO();
+      document.getElementById('soTanks').innerHTML = state.tanks.map(t => t.id).sort().map(id => `<label class="flex items-center gap-1 font-mono"><input type="checkbox" value="${esc(id)}" />${esc(id)}</label>`).join('');
+      soLoad();
+    }
+    async function soCreate() {
+      const day = document.getElementById('soDay').value, who = document.getElementById('soWho').value.trim(), note = document.getElementById('soNote').value.trim();
+      const ids = [...document.querySelectorAll('#soTanks input:checked')].map(c => c.value);
+      if (!day || !who || !ids.length) return showToast('Isi tanggal, petugas, dan pilih minimal 1 tangki', 'warn');
+      const rows = ids.flatMap(id => tankMats(state.tanks.find(t => t.id === id)).map(mat => ({ tank: id, mat, fisik: null, sys: null })));
+      const ok = await soWrite(l => [{ id: 'SO-' + Date.now(), day, who, note, rows, by: getActiveAccount().name }, ...l]);
+      if (ok) { document.querySelectorAll('#soTanks input').forEach(c => c.checked = false); document.getElementById('soNote').value = ''; showToast('Perintah opname dibuat', 'success'); }
+    }
+    function soRender() {
+      document.getElementById('soBody').innerHTML = soList.map(o => `<div class="panel rounded-xl p-3 space-y-2" data-so="${esc(o.id)}">
+        <div><b>${esc(o.id)}</b> · ${esc(soTgl(o.day))} · Petugas: ${esc(o.who)} · <b>${o.done ? 'Selesai' : 'Menunggu hasil'}</b>${o.note ? `<div class="text-slate-400">${esc(o.note)}</div>` : ''}</div>
+        <div class="overflow-x-auto"><table class="tbl text-left"><thead><tr><th>Tangki</th><th>Material</th><th>Fisik (L)</th><th>Sistem (L)</th><th>Selisih (L)</th></tr></thead><tbody>${o.rows.map(r => `<tr><td class="font-mono">${esc(r.tank)}</td><td>${esc(r.mat)}</td><td>${o.done ? soNum(r.fisik) : `<input type="number" min="0" step="any" class="so-fisik w-28 bg-slate-950 border border-slate-700 rounded px-1 py-1" />`}</td><td>${o.done ? soNum(r.sys) : '-'}</td><td>${o.done ? soNum(r.fisik - r.sys) : '-'}</td></tr>`).join('')}</tbody></table></div>
+        <div class="flex flex-wrap gap-2">${o.done ? '' : `<button type="button" onclick="soFinish(this)" class="px-3 py-1 rounded bg-emerald-600 text-white font-bold">Simpan hasil</button>`}<button type="button" onclick="soPrint(this)" class="px-3 py-1 rounded bg-slate-700 text-white">Cetak</button><button type="button" onclick="soWa(this)" class="px-3 py-1 rounded bg-sky-600 text-white">Kirim WA</button>${o.done ? '' : `<button type="button" onclick="soRemove(this)" class="px-3 py-1 rounded bg-rose-600 text-white">Batalkan</button>`}</div></div>`).join('') || '<div class="text-slate-400">Belum ada perintah opname.</div>';
+    }
+    const soId = el => el.closest('[data-so]').dataset.so;
+    async function soFinish(btn) {
+      const id = soId(btn), vals = [...btn.closest('[data-so]').querySelectorAll('.so-fisik')].map(i => i.value === '' ? null : Number(i.value));
+      if (vals.some(v => v === null || !(v >= 0))) return showToast('Isi semua stok fisik (0 jika kosong)', 'warn');
+      if (!confirm('Simpan hasil opname? Hasil tidak bisa diubah lagi.')) return;
+      const ok = await soWrite(l => l.map(o => o.id !== id || o.done ? o : { ...o, done: new Date().toISOString(), rows: o.rows.map((r, i) => { const t = state.tanks.find(x => x.id === r.tank); return { ...r, fisik: vals[i], sys: t ? matStock(t, r.mat) : 0 }; }) }));
+      if (ok) showToast('Hasil opname disimpan', 'success');
+    }
+    function soRemove(btn) { const id = soId(btn); if (confirm('Batalkan perintah opname ini?')) soWrite(l => l.filter(o => o.id !== id || o.done)); }
+    function soWa(btn) {
+      const o = soList.find(x => x.id === soId(btn));
+      const text = `PERINTAH STOCK OPNAME ${o.id}\nTanggal: ${soTgl(o.day)}\nPetugas: ${o.who}\nTangki: ${[...new Set(o.rows.map(r => r.tank))].join(', ')}${o.note ? '\nCatatan: ' + o.note : ''}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    }
+    function soPrint(btn) {
+      const o = soList.find(x => x.id === soId(btn)), w = window.open('', '_blank');
+      if (!w) return showToast('Izinkan pop-up untuk mencetak', 'warn');
+      w.document.write(`<title>${esc(o.id)}</title><style>body{font:12px Arial}table{width:100%;border-collapse:collapse}th,td{border:1px solid #555;padding:8px;text-align:left}.sign{display:flex;justify-content:space-around;margin-top:24px;height:80px}</style><h2>PERINTAH STOCK OPNAME</h2><p>${esc(o.id)} · Tanggal: <b>${esc(soTgl(o.day))}</b> · Petugas: <b>${esc(o.who)}</b><br>${esc(o.note)}</p><table><tr><th>Tangki</th><th>Material</th><th>Stok Fisik (L)</th><th>Keterangan</th></tr>${o.rows.map(r => `<tr><td>${esc(r.tank)}</td><td>${esc(r.mat)}</td><td>${o.done ? soNum(r.fisik) : ''}</td><td></td></tr>`).join('')}</table><div class="sign"><span>Petugas</span><span>Admin Warehouse</span><span>Mengetahui</span></div>`);
+      w.document.close(); w.focus(); w.print();
     }
     // ===== Database Divisi (fms_meta id 'divisions') =====
     let divList = [], divLoaded = false;
@@ -2749,7 +2845,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           if (d > 0 && t.capacity && tankStock(t) + d > t.capacity) warn.push(`${t.id}: melebihi kapasitas`);
         });
         msg.textContent = '';
-        if (!confirm(`Simpan ${items.length} baris ${mode} tanggal ${items[0].date}${miTankId ? ` · ${miTankId} · ${items[0].mat}` : ''}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
+        if (!confirm(`Simpan ${items.length} baris ${mode} tanggal ${new Date(items[0].date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${miTankId ? ` · ${miTankId} · ${items[0].mat}` : ''}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
         rows.forEach(tx => state.transactions.unshift(tx));
         Object.values(net).forEach(({ t, mat, d }) => {
           if (!ledger) return adjustMat(t, mat, d);
@@ -2800,7 +2896,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       w.document.close(); w.focus(); w.print();
     }
     // Menu bawah HP & tablet: mengikuti hak akses akun, menu aktif disorot, maksimal 4 + Lainnya
-    const NAV_SHORT = { requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', calib: 'Kalibrasi', ft: 'Fuel Truck', gi: 'List GI', print: 'Cetak', manual: 'Input', divisi: 'Divisi', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
+    const NAV_SHORT = { opname: 'Opname', requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', calib: 'Kalibrasi', ft: 'Fuel Truck', gi: 'List GI', print: 'Cetak', manual: 'Input', divisi: 'Divisi', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
     function bottomNav() {
       let bar = document.getElementById('bottomNav');
       if (!bar) {
