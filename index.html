@@ -178,6 +178,7 @@
         <button data-tab="approval" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">✅ Approval Mgr</button>
         <button data-tab="ktu" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">🧾 KTU &amp; BPS</button>
         <button data-tab="dispatch" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">🚚 Rute &amp; FT</button>
+        <button data-tab="ft" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">⛽ Fuel Truck</button>
         <div id="adminGroup">
           <button type="button" id="adminToggle" onclick="document.getElementById('adminSubmenu').classList.toggle('hidden')" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap justify-between">🗂️ Admin <span>▾</span></button>
           <div id="adminSubmenu" class="pl-3 space-y-0.5">
@@ -391,6 +392,15 @@
         </section>
 
         <!-- SECTION 5: FUELMAN (scan -> pre-ops -> pengisian) -->
+        <section id="tab-ft" class="tab-panel hidden space-y-3 text-[11px]">
+          <div class="panel rounded-xl p-3 space-y-1">
+            <div class="text-sm font-bold text-white">⛽ Pengaturan Fuel Truck (<span id="ftCount">0</span>)</div>
+            <div class="text-slate-400">Driver, nomor WhatsApp, dan rute yang dilayani. Rute dipakai saat menentukan FT di menu Rute &amp; FT.</div>
+            <div id="ftWarn" class="hidden text-amber-300"></div>
+          </div>
+          <div id="ftList" class="space-y-2"></div>
+        </section>
+
         <section id="tab-calib" class="tab-panel hidden space-y-3 text-[11px]">
           <div class="panel rounded-xl p-3 space-y-2">
             <div class="text-sm font-bold text-white">🧪 Jadwal Kalibrasi Totalisator <span class="text-[11px] font-normal text-slate-400">(setiap 7 hari)</span></div>
@@ -1155,6 +1165,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const acc = getActiveAccount();
       if (!acc) return false;
       if (acc.role === 'ADMIN' || acc.role === 'MANAJEMEN') return true; // Manajemen: lihat semua menu
+      if (key === 'ft') return acc.role === 'WAREHOUSE';
       if (key === 'calib') return ['WAREHOUSE', 'ADMIN_WH', ...OPERATOR_ROLES].includes(acc.role);
       if (key === 'master') return acc.role === 'ADMIN_WH'; // hanya Database Unit
       return (state.roleModules[acc.role] || DEFAULT_ROLE_MODULES[acc.role] || []).includes(key);
@@ -1172,6 +1183,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (tab === 'divisi') loadDivisions(true);
       if (tab === 'dispatch') renderWhRequests();
       if (tab === 'calib') openCalib(); else renderCalib();
+      if (tab === 'ft') { document.getElementById('ftList').innerHTML = ''; renderFtSetup(); }
     }
     function applyModuleAccess() {
       document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('hidden', !moduleAllowed(b.dataset.tab)));
@@ -2788,7 +2800,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       w.document.close(); w.focus(); w.print();
     }
     // Menu bawah HP & tablet: mengikuti hak akses akun, menu aktif disorot, maksimal 4 + Lainnya
-    const NAV_SHORT = { requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', calib: 'Kalibrasi', gi: 'List GI', print: 'Cetak', manual: 'Input', divisi: 'Divisi', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
+    const NAV_SHORT = { requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', calib: 'Kalibrasi', ft: 'Fuel Truck', gi: 'List GI', print: 'Cetak', manual: 'Input', divisi: 'Divisi', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
     function bottomNav() {
       let bar = document.getElementById('bottomNav');
       if (!bar) {
@@ -3214,6 +3226,55 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       state.transactions.unshift({ ts: Date.now(), tx_ref: `KAL-${Date.now().toString(36).toUpperCase()}`, date: getTodayISO(), tankId: tank.id, material: tankMats(tank)[0], shift: ses ? ses.shift : '', type: 'KALIBRASI', unit: 'KALIBRASI', zone: tank.zone, blockLc: '-', hmKm: 0, litersIn: 0, litersOut: 0, yonyouDoc: '', sessionId: ses ? ses.id : '', fuelman: getActiveAccount().name, note, calib: { meterId: meter.id, meterLabel: meter.label, before, after, errPct: res.errPct, factor: res.factor, pass: res.pass, witness, trials: res.trials } });
       if (!ses) { const m = tank.meters.find(x => x.id === meter.id); if (m) m.end = after; }
       saveState(); document.getElementById('calForm').reset(); calCompute(); renderAll(); showToast(res.pass ? 'Kalibrasi tersimpan: LULUS' : 'Tersimpan: PERLU PENYETELAN', res.pass ? 'success' : 'warn');
+    }
+    // ===== Atur Fuel Truck (petugas: Warehouse): driver, No. WhatsApp, rute F1-F5 =====
+    const FT_ROUTES = ['F1', 'F2', 'F3', 'F4', 'F5'];
+    function renderFtSetup() {
+      const box = document.getElementById('ftList'); if (!box || box.querySelector('[data-dirty]')) return; // jangan timpa isian yang belum disimpan
+      const list = state.tanks.filter(isMobileFT).sort((a, b) => a.id.localeCompare(b.id, 'id', { numeric: true }));
+      const off = hasRole('WAREHOUSE') ? '' : 'disabled';
+      const css = 'w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5';
+      document.getElementById('ftCount').textContent = list.length;
+      const empty = FT_ROUTES.filter(r => !list.some(t => (t.areas || []).includes(r)));
+      const warn = document.getElementById('ftWarn');
+      warn.classList.toggle('hidden', !list.length || !empty.length);
+      warn.textContent = `Rute tanpa fuel truck: ${empty.join(', ')}`;
+      box.innerHTML = list.map(t => `<form class="panel rounded-xl p-3 space-y-2" data-ft="${esc(t.id)}" oninput="this.dataset.dirty = 1" onsubmit="saveFtSetup(event)">
+          <div class="text-sm font-bold text-amber-300 font-mono">${esc(t.id)} <span class="text-xs font-medium text-slate-300 font-sans">${esc(t.name || '')}</span></div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <label class="space-y-1"><span class="text-slate-400">Driver</span><input name="driver" value="${esc(t.driver || '')}" ${off} class="${css}" /></label>
+            <label class="space-y-1"><span class="text-slate-400">No. WhatsApp driver</span><input name="phone" type="tel" placeholder="08xx" value="${esc(t.driverPhone || '')}" ${off} class="${css}" /></label>
+            <label class="space-y-1"><span class="text-slate-400">Plat / No. lambung</span><input name="plate" value="${esc(t.plate || '')}" ${off} class="${css}" /></label>
+          </div>
+          <div class="flex flex-wrap items-center gap-3"><span class="text-slate-400">Rute</span>${FT_ROUTES.map(r => `<label class="flex items-center gap-1"><input type="checkbox" name="area" value="${r}" ${(t.areas || []).includes(r) ? 'checked' : ''} ${off} /> ${r}</label>`).join('')}</div>
+          <div class="flex flex-wrap gap-2">
+            <button type="submit" ${off} class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-40">Simpan</button>
+            <button type="button" data-ft="${esc(t.id)}" onclick="ftChat(this.dataset.ft)" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700">Chat WhatsApp</button>
+          </div>
+        </form>`).join('') || '<div class="text-slate-500">Belum ada fuel truck. Minta Admin menambahkannya di Master DB › Tangki & FT dengan kategori Fuel Truck.</div>';
+    }
+    const waNumber = v => String(v || '').replace(/\D/g, '').replace(/^0/, '62');
+    function saveFtSetup(e) {
+      e.preventDefault();
+      if (!requireRole(['WAREHOUSE'], 'Atur Fuel Truck')) return;
+      const f = e.target, t = state.tanks.find(x => x.id === f.dataset.ft); if (!t) return;
+      const val = n => f.querySelector(`[name="${n}"]`).value.trim();
+      const phone = val('phone');
+      if (phone && !/^\d{9,15}$/.test(waNumber(phone))) return showToast('No. WhatsApp tidak valid', 'warn');
+      const areas = [...f.querySelectorAll('[name="area"]:checked')].map(x => x.value);
+      if (!areas.length) return showToast('Pilih minimal satu rute', 'warn');
+      // Rute lain di luar F1-F5 (bila ada) tetap dipertahankan
+      t.areas = [...areas, ...(t.areas || []).filter(a => !FT_ROUTES.includes(a))];
+      if (!t.areas.includes(t.zone)) t.zone = areas[0];
+      Object.assign(t, { driver: val('driver'), driverPhone: phone, plate: val('plate') });
+      delete f.dataset.dirty;
+      if (document.activeElement) document.activeElement.blur();
+      saveState(); renderAll(); showToast(`${t.id} tersimpan`, 'success');
+    }
+    function ftChat(id) {
+      const t = state.tanks.find(x => x.id === id), p = waNumber(t && t.driverPhone);
+      if (!p) return showToast('No. WhatsApp driver belum diisi', 'warn');
+      window.open('https://wa.me/' + p, '_blank', 'noopener');
     }
     function closeExecModal() { document.getElementById('execModal').classList.add('hidden'); }
 
@@ -3918,7 +3979,7 @@ function renderAll() {
       renderReport();
       renderWhRequests();
       applyModuleAccess();
-      calLoad(); renderCalib();
+      calLoad(); renderCalib(); renderFtSetup();
       processDeepLink();
     }
 
