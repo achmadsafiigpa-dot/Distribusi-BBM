@@ -487,6 +487,7 @@
               <select id="giDiv" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="giMat" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="giFilter" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="WAIT">Belum GI</option><option value="DONE">Sudah GI</option><option value="ALL">Semua</option></select>
+              <button type="button" onclick="giDownload()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">⬇ Download Excel</button>
               </div>
             </div>
             <div id="giInfo" class="text-[11px] text-slate-400"></div>
@@ -525,6 +526,11 @@
               <div class="flex gap-2 mt-2"><button onclick="miAdd(5)" class="px-3 py-1 rounded bg-slate-700 text-white">+ 5 baris</button><button id="miSave" onclick="miSave()" class="px-3 py-1 rounded text-white font-bold"></button></div>
               <div id="miMsg" class="mt-2 text-rose-300 whitespace-pre-line"></div>
             </div>
+          <div class="panel rounded-xl p-3 text-[11px] space-y-2">
+            <div class="text-sm font-bold text-white">✏️ Edit Transaksi Manual</div>
+            <div class="flex flex-wrap items-center gap-2"><b>Tanggal:</b><input type="date" id="edDay" onchange="renderEdit()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><b>Tangki:</b><input id="edTank" list="miTankList" onchange="renderEdit()" placeholder="Ketik ID tangki" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><button type="button" onclick="renderEdit()" class="px-3 py-1 rounded bg-sky-600 text-white">Buka</button></div>
+            <div id="edList" class="overflow-x-auto"></div>
+          </div>
         </section>
 
         <!-- SECTION 6: MASTER DATABASE -->
@@ -2453,6 +2459,74 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         if (next) { next.focus(); if (next.select) next.select(); }
       });
     });
+    // ===== Download List GI (format: Nomor GI, Material, Tanggal, Qty) =====
+    async function giDownload() {
+      const list = giSel.size ? giRows.filter(t => giSel.has(t.tx_ref)) : giRows;
+      if (!list.length) return showToast('Tidak ada data sesuai filter', 'warn');
+      try {
+        if (!window.ExcelJS) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+        const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('GI', { views: [{ state: 'frozen', ySplit: 1 }] });
+        ws.columns = [{ width: 22 }, { width: 16 }, { width: 16 }, { width: 14 }];
+        ws.addRow(['NOMOR GI', 'MATERIAL', 'TANGGAL', 'QTY']);
+        [...list].sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.giNo || '').localeCompare(String(b.giNo || '')))
+          .forEach(t => ws.addRow([t.giNo || '', txMat(t), new Date(t.date + 'T00:00:00Z'), Number(t.litersOut)]));
+        const line = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+        ws.eachRow((row, n) => row.eachCell({ includeEmpty: true }, (c, col) => {
+          c.border = { top: line, bottom: line, left: line, right: line };
+          if (n === 1) { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF99CC' } }; c.font = { bold: true }; return; }
+          if (col === 3) { c.numFmt = 'dd-mmm-yy'; c.alignment = { horizontal: 'center' }; }
+        }));
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        a.download = `List_GI_${document.getElementById('giFrom').value}_sd_${document.getElementById('giTo').value}.xlsx`;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } catch (e) { showToast('Gagal download: ' + (e.message || e), 'error'); }
+    }
+    // ===== Edit transaksi manual per tanggal & tangki =====
+    const ED_FIELDS = [['time', 'Jam'], ['liters', 'Liter'], ['unit', 'Unit / Sumber'], ['hmKm', 'HM/KM'], ['operator', 'Operator'], ['division', 'Divisi'], ['zone', 'Lokasi'], ['yonyouDoc', 'No. MT'], ['giNo', 'No. GI'], ['note', 'Note']];
+    async function renderEdit() {
+      const box = document.getElementById('edList'), day = document.getElementById('edDay').value, id = document.getElementById('edTank').value.trim().toUpperCase();
+      if (!day || !id) return box.innerHTML = '<div class="text-slate-400">Pilih tanggal dan tangki.</div>';
+      await ensureTxRange(day.slice(0, 7), day.slice(0, 7));
+      const list = state.transactions.filter(t => t.manual && t.date === day && t.tankId === id).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      if (!list.length) return box.innerHTML = '<div class="text-slate-400">Tidak ada transaksi manual pada tanggal dan tangki ini.</div>';
+      box.innerHTML = `<table class="tbl text-left"><thead><tr><th>Jenis</th>${ED_FIELDS.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${list.map(t => {
+        const tr = t.type === 'TRANSFER';
+        return `<tr data-ref="${esc(t.tx_ref)}"><td>${tr ? 'TRANSFER' : Number(t.litersIn) > 0 ? 'IN' : 'OUT'}</td>${ED_FIELDS.map(([k]) => {
+          const v = k === 'liters' ? Number(t.litersIn) || Number(t.litersOut) || 0 : k === 'hmKm' ? t.hmKm || '' : t[k] || '';
+          const lock = tr && !['time', 'liters', 'yonyouDoc', 'note'].includes(k);
+          return `<td><input data-f="${k}" ${k === 'time' ? 'type="time"' : ''} value="${esc(v)}" ${lock ? 'disabled' : ''} class="${k === 'unit' ? 'w-36' : 'w-24'} bg-slate-950 border border-slate-700 rounded px-1 py-1 disabled:opacity-50" /></td>`;
+        }).join('')}<td><button type="button" onclick="saveEdit(this.closest('tr'))" class="px-2 py-1 rounded bg-indigo-600 text-white">Simpan</button></td></tr>`;
+      }).join('')}</tbody></table>`;
+    }
+    function saveEdit(row) {
+      if (!requireRole(['ADMIN_WH'], 'Edit transaksi manual')) return;
+      const t = state.transactions.find(x => x.tx_ref === row.dataset.ref && x.manual); if (!t) return showToast('Transaksi tidak ditemukan, buka ulang', 'warn');
+      const val = k => row.querySelector(`[data-f="${k}"]`).value.trim();
+      const liters = miNum(val('liters')); if (!(liters > 0)) return showToast('Liter harus lebih dari 0', 'warn');
+      const transfer = t.type === 'TRANSFER', unit = transfer ? t.unit : val('unit').toUpperCase();
+      if (!unit) return showToast('Unit / sumber wajib diisi', 'warn');
+      if (!transfer && unit !== t.unit) {
+        if (state.tanks.some(x => x.id === unit) || /DISTRIBUSI|TRANSFER|MUTASI/.test(unit)) return showToast('Antar tangki pakai form TRANSFER', 'warn');
+        if (Number(t.litersOut) > 0 && state.units.length && !state.units.some(u => u.code.toUpperCase() === unit.replace(' (MESIN)', ''))) return showToast('Unit tidak ada di Master Unit', 'warn');
+      }
+      const pair = transfer ? state.transactions.filter(x => x.manual && x.tx_ref.replace(/-[AB]$/, '') === t.tx_ref.replace(/-[AB]$/, '')) : [t];
+      if (transfer && pair.length !== 2) return showToast('Pasangan transfer tidak lengkap, hubungi Admin Sistem', 'error');
+      const changed = liters !== (Number(t.litersIn) || Number(t.litersOut));
+      if (changed && pair.some(x => x.giNo) && !confirm('Transaksi ini sudah ada nomor GI. Liter di Yonyou juga harus disesuaikan. Lanjutkan?')) return;
+      pair.forEach(x => {
+        const isIn = Number(x.litersIn) > 0, delta = (liters - (isIn ? Number(x.litersIn) : Number(x.litersOut))) * (isIn ? 1 : -1);
+        const tank = state.tanks.find(k => k.id === x.tankId);
+        if (delta && tank) {
+          if (!ledger) adjustMat(tank, x.material, delta);
+          else { const o = ledger[tank.id] = ledger[tank.id] || {}; o[ledgerKey(x.material)] = (o[ledgerKey(x.material)] || 0) + delta; }
+        }
+        Object.assign(x, { [isIn ? 'litersIn' : 'litersOut']: liters, time: val('time'), ts: new Date(`${x.date}T${(val('time') || '00:00').padStart(5, '0')}:00`).getTime(), note: val('note'), yonyouDoc: val('yonyouDoc').toUpperCase(), editedBy: getActiveAccount().name, editedAt: new Date().toISOString() });
+        if (!transfer) Object.assign(x, { unit, hmKm: miNum(val('hmKm') || '0') || 0, operator: val('operator'), division: val('division'), zone: val('zone'), giNo: val('giNo').toUpperCase() });
+      });
+      ledgerAt = Date.now();
+      saveState(); renderAll(); renderEdit(); miInfo(); showToast('Perubahan disimpan', 'success');
+    }
     function miPaste(e) {
       const text = e.clipboardData.getData('text'), el = e.target.closest('[data-k]');
       if (!el || !/[\t\n]/.test(text)) return;
