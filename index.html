@@ -188,6 +188,7 @@
           </div>
         </div>
         <button data-tab="timesheet" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">📋 Fuelman & TS</button>
+        <button data-tab="calib" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">🧪 Kalibrasi <span id="calBadge" class="hidden ml-auto px-1.5 rounded-full bg-amber-500 text-slate-900 text-[10px] font-bold"></span></button>
         <div class="space-y-0.5">
           <button type="button" data-tab="master" onclick="toggleMasterMenu()" class="nav-item w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">
             <span>🗄️ Master DB</span>
@@ -240,6 +241,7 @@
 
       <main class="p-3 space-y-3 max-w-[1600px] w-full mx-auto flex-1">
         <!-- SECTION 1: REQUEST BBM -->
+        <div id="calBanner" onclick="showTab('calib')" class="hidden cursor-pointer rounded-lg px-3 py-2 mb-3 text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40"></div>
         <section id="tab-requests" class="tab-panel space-y-3">
           <div class="panel rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2 text-[11px]">
@@ -389,6 +391,49 @@
         </section>
 
         <!-- SECTION 5: FUELMAN (scan -> pre-ops -> pengisian) -->
+        <section id="tab-calib" class="tab-panel hidden space-y-3 text-[11px]">
+          <div class="panel rounded-xl p-3 space-y-2">
+            <div class="text-sm font-bold text-white">🧪 Jadwal Kalibrasi Totalisator <span class="text-[11px] font-normal text-slate-400">(setiap 7 hari)</span></div>
+            <div class="overflow-x-auto"><table class="w-full tbl text-left"><thead><tr><th>Tangki / FT</th><th>Totalisator</th><th>Terakhir</th><th>Jadwal</th><th>Status</th><th></th></tr></thead><tbody id="calSchBody"></tbody></table></div>
+          </div>
+          <details class="panel rounded-xl">
+            <summary class="px-3 py-2.5 cursor-pointer text-xs font-bold text-white">Cara kalibrasi dan rumus</summary>
+            <div class="px-3 pb-3 space-y-2 text-slate-300">
+              <ol class="list-decimal pl-5 space-y-1">
+                <li>Siapkan bejana ukur standar (mis. 20 L), tempat rata, APAR dan spill kit. Matikan sumber api.</li>
+                <li>Basahi bejana dengan solar, tuang kembali, lalu tiriskan.</li>
+                <li>Catat angka totalisator awal.</li>
+                <li>Isi bejana dengan laju normal pengisian, hentikan di sekitar garis nominal.</li>
+                <li>Catat totalisator akhir, lalu baca volume di bejana sejajar mata.</li>
+                <li>Tuang solar kembali ke tangki. Ulangi sampai 3 kali tanpa ada pengisian lain di sela uji.</li>
+              </ol>
+              <div class="font-mono">Volume meter = Totalisator akhir − Totalisator awal<br />Selisih (L) = Volume meter − Volume bejana<br />Error (%) = Selisih ÷ Volume bejana × 100<br />Faktor koreksi = Total volume bejana ÷ Total volume meter</div>
+              <div>LULUS bila ketiga uji berada dalam ±0,5 %. Error positif berarti angka meter lebih besar dari solar yang keluar.</div>
+            </div>
+          </details>
+          <form id="calForm" onsubmit="saveCalib(event)" oninput="calCompute()" class="panel rounded-xl p-3 space-y-2">
+            <div class="text-xs font-bold text-white">Form Kalibrasi</div>
+            <div id="calNoSession" class="hidden text-amber-300">Buka sesi tangki dulu di menu Fuelman &amp; TS (scan dan pre-ops), baru form bisa diisi.</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <label class="space-y-1"><span class="text-slate-400">Tanggal</span><input type="date" id="calDate" readonly class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></label>
+              <label class="space-y-1"><span class="text-slate-400">Tangki / FT</span><select id="calTank" onchange="calMeters()" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5"></select></label>
+              <label class="space-y-1 col-span-2 sm:col-span-1"><span class="text-slate-400">Totalisator</span><select id="calMeter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5"></select></label>
+            </div>
+            <div class="overflow-x-auto"><table class="tbl text-left"><thead><tr><th>Uji</th><th>Totalisator awal</th><th>Totalisator akhir</th><th>Volume bejana (L)</th><th class="text-right">Volume meter</th><th class="text-right">Selisih (L)</th><th class="text-right">Error</th></tr></thead><tbody id="calTrials"><tr><td>1</td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="start"  aria-label="start uji 1" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="end"  aria-label="end uji 1" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="real"  aria-label="real uji 1" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td data-c="vol" class="text-right font-mono">-</td><td data-c="diff" class="text-right font-mono">-</td><td data-c="err" class="text-right font-mono">-</td></tr><tr><td>2</td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="start" readonly tabindex="-1" aria-label="start uji 2" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="end"  aria-label="end uji 2" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="real"  aria-label="real uji 2" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td data-c="vol" class="text-right font-mono">-</td><td data-c="diff" class="text-right font-mono">-</td><td data-c="err" class="text-right font-mono">-</td></tr><tr><td>3</td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="start" readonly tabindex="-1" aria-label="start uji 3" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="end"  aria-label="end uji 3" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-c="real"  aria-label="real uji 3" class="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></td><td data-c="vol" class="text-right font-mono">-</td><td data-c="diff" class="text-right font-mono">-</td><td data-c="err" class="text-right font-mono">-</td></tr></tbody></table></div>
+            <div id="calResult" class="p-2 rounded-lg border border-slate-800 text-slate-400">Isi 3 kali uji untuk melihat hasil.</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input type="text" id="calWitness" required placeholder="Nama saksi" aria-label="Nama saksi" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" />
+              <input type="text" id="calNote" placeholder="Catatan (wajib bila di luar batas)" aria-label="Catatan kalibrasi" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" />
+            </div>
+            <label class="flex items-center gap-2 text-slate-300"><input type="checkbox" id="calReturned" /> Solar uji sudah dikembalikan ke tangki (stok tidak berubah)</label>
+            <button type="submit" class="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 font-semibold text-white">Simpan kalibrasi</button>
+          </form>
+          <div class="panel rounded-xl p-3 space-y-2">
+            <div class="text-xs font-bold text-white">Riwayat Kalibrasi</div>
+            <div class="overflow-x-auto max-h-72"><table class="w-full tbl text-left"><thead><tr><th>Tanggal</th><th>Tangki</th><th>Totalisator</th><th class="text-right">Awal</th><th class="text-right">Akhir</th><th class="text-right">Error</th><th>Hasil</th><th>Petugas</th><th>Catatan</th></tr></thead><tbody id="calBody"></tbody></table></div>
+          </div>
+        </section>
+
         <section id="tab-timesheet" class="tab-panel hidden space-y-3">
           <div id="fmWizard" class="hidden space-y-3">
             <div id="fmSteps" class="flex flex-wrap items-center gap-2 text-[11px]"></div>
@@ -450,23 +495,6 @@
               </details>
             </div>
           </div>
-
-          <details id="calBox" class="panel rounded-xl" ontoggle="if (this.open) openCalib()">
-            <summary class="px-3 py-2.5 cursor-pointer text-xs font-bold text-white">Kalibrasi totalisator</summary>
-            <div class="p-3 pt-0 space-y-2 text-[11px]">
-              <form id="calForm" onsubmit="saveCalib(event)" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <label class="space-y-1"><span class="text-slate-400">Tanggal</span><input type="date" id="calDate" readonly class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></label>
-                <label class="space-y-1"><span class="text-slate-400">Tangki / FT</span><select id="calTank" onchange="calMeters()" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5"></select></label>
-                <label class="space-y-1 col-span-2"><span class="text-slate-400">Totalisator</span><select id="calMeter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5"></select></label>
-                <label class="space-y-1 col-span-1 sm:col-span-2"><span class="text-slate-400">Sebelum kalibrasi</span><input type="number" step="0.1" min="0" id="calBefore" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></label>
-                <label class="space-y-1 col-span-1 sm:col-span-2"><span class="text-slate-400">Sesudah kalibrasi</span><input type="number" step="0.1" min="0" id="calAfter" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" /></label>
-                <input type="text" id="calNote" required aria-label="Catatan kalibrasi" placeholder="Catatan kalibrasi (hasil uji, petugas tera, dll)" class="col-span-2 sm:col-span-4 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" />
-                <div class="col-span-2 sm:col-span-4 text-slate-400">BBM uji dianggap kembali ke tangki, jadi stok tidak berubah.</div>
-                <button type="submit" class="col-span-2 sm:col-span-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 font-semibold text-white">Simpan kalibrasi</button>
-              </form>
-              <div class="overflow-x-auto max-h-64"><table class="w-full tbl text-left"><thead><tr><th>Tanggal</th><th>Tangki</th><th>Totalisator</th><th class="text-right">Sebelum</th><th class="text-right">Sesudah</th><th>Petugas</th><th>Catatan</th></tr></thead><tbody id="calBody"></tbody></table></div>
-            </div>
-          </details>
 
           <div id="fmMonitor" class="hidden space-y-3">
             <div class="panel rounded-xl px-3 py-2 text-[11px] text-slate-400">Pantauan sesi dan pre-ops fuelman.</div>
@@ -1127,6 +1155,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const acc = getActiveAccount();
       if (!acc) return false;
       if (acc.role === 'ADMIN' || acc.role === 'MANAJEMEN') return true; // Manajemen: lihat semua menu
+      if (key === 'calib') return ['WAREHOUSE', 'ADMIN_WH', ...OPERATOR_ROLES].includes(acc.role);
       if (key === 'master') return acc.role === 'ADMIN_WH'; // hanya Database Unit
       return (state.roleModules[acc.role] || DEFAULT_ROLE_MODULES[acc.role] || []).includes(key);
     }
@@ -1142,6 +1171,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (tab === 'manual') { miTanks(); miShow(miMode); loadDivisions(); }
       if (tab === 'divisi') loadDivisions(true);
       if (tab === 'dispatch') renderWhRequests();
+      if (tab === 'calib') openCalib(); else renderCalib();
     }
     function applyModuleAccess() {
       document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('hidden', !moduleAllowed(b.dataset.tab)));
@@ -2758,7 +2788,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       w.document.close(); w.focus(); w.print();
     }
     // Menu bawah HP & tablet: mengikuti hak akses akun, menu aktif disorot, maksimal 4 + Lainnya
-    const NAV_SHORT = { requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', gi: 'List GI', print: 'Cetak', manual: 'Input', divisi: 'Divisi', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
+    const NAV_SHORT = { requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', calib: 'Kalibrasi', gi: 'List GI', print: 'Cetak', manual: 'Input', divisi: 'Divisi', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
     function bottomNav() {
       let bar = document.getElementById('bottomNav');
       if (!bar) {
@@ -3079,28 +3109,93 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       l.fillReject = { reason, liters: remainOf(l), by: ses.fuelmanName, tankId: tank.id, at: new Date().toISOString() };
       saveState(); renderAll(); showToast(`Pengisian ${l.unitCode} ditolak`, 'success');
     }
-    // ===== Kalibrasi totalisator =====
-    let calHist = [];
+    // ===== Kalibrasi totalisator: uji bejana, jadwal mingguan, notifikasi =====
+    let calHist = [], calLoadedAt = 0, calTried = 0, calNotified = false;
+    const CAL_TOL = 0.5, CAL_DAYS = 7; // batas selisih (±%) dan jarak antar kalibrasi (hari)
     const calMeterList = t => t && t.meters.length ? t.meters : [{ id: 'OUT-1', label: 'Totalisator Outlet' }];
     const calOffset = (sesId, mid) => state.transactions.filter(t => t.type === 'KALIBRASI' && t.sessionId === sesId && t.calib.meterId === mid).reduce((a, t) => a + (t.calib.after - t.calib.before), 0);
-    const calTanks = () => isFuelman() ? state.tanks.filter(t => mySessions().some(s => s.tankId === t.id)) : state.tanks;
-    async function openCalib() {
-      document.getElementById('calDate').value = getTodayISO();
-      document.getElementById('calTank').innerHTML = calTanks().map(t => `<option value="${esc(t.id)}">${esc(t.id)} ${esc(t.name || '')}</option>`).join('');
-      calMeters(); renderCalib();
-      if (CLOUD && sb && !offline()) {
-        const { data, error } = await sb.from('fms_transactions').select('data').eq('data->>type', 'KALIBRASI').limit(200);
-        if (error) return cloudError(error);
-        calHist = data.map(x => x.data); renderCalib();
-      }
+    const isCalOperator = () => OPERATOR_ROLES.includes((getActiveAccount() || {}).role);
+    const calAssets = () => state.tanks.filter(t => !isTrailer(t) && (t.meters.length || ['primer', 'mobile_ft'].includes(t.category)));
+    const calMine = () => isCalOperator() ? calAssets().filter(t => onTank(t, getActiveAccount())) : calAssets();
+    const calTanks = () => isCalOperator() ? calMine().filter(t => mySessions().some(s => s.tankId === t.id)) : calAssets();
+    const calAll = () => [...new Map([...calHist, ...state.transactions.filter(t => t.type === 'KALIBRASI')].map(t => [t.tx_ref, t])).values()].sort((a, b) => b.ts - a.ts);
+    const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const tglID = iso => iso.split('-').reverse().join('/');
+    function calSchedule() {
+      const all = calAll(), today = getTodayISO();
+      return calMine().flatMap(t => calMeterList(t).map(m => {
+        const last = all.find(x => x.tankId === t.id && x.calib.meterId === m.id);
+        const fail = !!last && last.calib.pass === false;
+        const due = !last ? today : fail ? last.date : addDays(last.date, CAL_DAYS);
+        const days = Math.round((Date.parse(due) - Date.parse(today)) / 864e5);
+        const [rank, label, cls] = !last ? [0, 'Belum pernah', 'text-rose-300'] : fail ? [0, 'Setel & uji ulang', 'text-rose-300'] : days < 0 ? [0, `Terlambat ${-days} hari`, 'text-rose-300'] : days === 0 ? [1, 'Jatuh tempo hari ini', 'text-amber-300'] : days <= 2 ? [2, `${days} hari lagi`, 'text-amber-300'] : [3, `${days} hari lagi`, 'text-emerald-300'];
+        return { t, m, last, due, days, rank, label, cls };
+      })).sort((a, b) => a.rank - b.rank || a.due.localeCompare(b.due));
+    }
+    async function calLoad(force) {
+      if (!CLOUD) { calLoadedAt = Date.now(); return; }
+      if (!sb || offline() || !getActiveAccount() || (!force && Date.now() - calTried < 300000)) return;
+      calTried = Date.now();
+      const { data, error } = await sb.from('fms_transactions').select('data').eq('data->>type', 'KALIBRASI').order('tx_date', { ascending: false }).limit(1000);
+      if (error) return;
+      calHist = data.map(x => x.data); calLoadedAt = Date.now(); renderCalib();
     }
     function calMeters() {
       const t = state.tanks.find(x => x.id === document.getElementById('calTank').value);
       document.getElementById('calMeter').innerHTML = calMeterList(t).map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
     }
+    function openCalib() { calLoad(true); renderCalib(); }
+    function calStart(tankId, meterId) {
+      const sel = document.getElementById('calTank');
+      if (![...sel.options].some(o => o.value === tankId)) return showToast('Buka sesi tangki ini dulu di menu Fuelman & TS (scan dan pre-ops).', 'warn');
+      sel.value = tankId; calMeters(); document.getElementById('calMeter').value = meterId;
+      document.getElementById('calForm').scrollIntoView({ behavior: 'smooth' });
+    }
+    // Hitung: volume meter = akhir - awal; selisih = meter - bejana; error % = selisih / bejana x 100
+    function calCompute() {
+      const trials = [];
+      let prevEnd = null;
+      [...document.querySelectorAll('#calTrials tr')].forEach((tr, i) => {
+        const q = k => tr.querySelector(`[data-c="${k}"]`);
+        if (i) q('start').value = prevEnd ?? '';
+        const start = parseFloat(q('start').value), end = parseFloat(q('end').value), real = parseFloat(q('real').value);
+        prevEnd = isNaN(end) ? null : end;
+        const ok = start >= 0 && end > start && real > 0;
+        const vol = ok ? round2(end - start) : null, diff = ok ? round2(vol - real) : null, err = ok ? Math.round((vol - real) / real * 10000) / 100 : null;
+        q('vol').textContent = ok ? vol : '-';
+        q('diff').textContent = ok ? diff : '-';
+        q('err').textContent = ok ? err + ' %' : '-';
+        q('err').className = `text-right font-mono ${!ok ? '' : Math.abs(err) <= CAL_TOL ? 'text-emerald-400' : 'text-rose-400'}`;
+        trials.push(ok ? { start, end, real, vol, err } : null);
+      });
+      const box = document.getElementById('calResult');
+      if (trials.some(x => !x)) { box.textContent = 'Isi 3 kali uji untuk melihat hasil.'; box.className = 'p-2 rounded-lg border border-slate-800 text-slate-400'; return null; }
+      const sumVol = round2(trials.reduce((a, x) => a + x.vol, 0)), sumReal = round2(trials.reduce((a, x) => a + x.real, 0));
+      const errPct = Math.round((sumVol - sumReal) / sumReal * 10000) / 100, factor = Math.round(sumReal / sumVol * 10000) / 10000;
+      const pass = trials.every(x => Math.abs(x.err) <= CAL_TOL);
+      box.innerHTML = `<b>${pass ? 'LULUS' : 'PERLU PENYETELAN'}</b> · Error rata-rata ${errPct} % (batas ±${CAL_TOL} %) · Faktor koreksi ${factor} · Meter ${sumVol} L, bejana ${sumReal} L${pass ? '' : ' · Laporkan, setel meter, lalu uji ulang.'}`;
+      box.className = `p-2 rounded-lg border ${pass ? 'border-emerald-700 text-emerald-300' : 'border-rose-700 text-rose-300'}`;
+      return { trials, errPct, factor, pass, sumVol };
+    }
     function renderCalib() {
-      const all = new Map([...calHist, ...state.transactions.filter(t => t.type === 'KALIBRASI')].map(t => [t.tx_ref, t]));
-      document.getElementById('calBody').innerHTML = [...all.values()].sort((a, b) => b.ts - a.ts).map(t => `<tr><td>${esc(t.date)}</td><td class="font-mono text-sky-300">${esc(t.tankId)}</td><td>${esc(t.calib.meterLabel)}</td><td class="text-right font-mono">${esc(t.calib.before)}</td><td class="text-right font-mono">${esc(t.calib.after)}</td><td>${esc(t.fuelman)}</td><td>${esc(t.note)}</td></tr>`).join('') || '<tr><td colspan="7" class="text-slate-500">Belum ada catatan kalibrasi</td></tr>';
+      const tab = document.getElementById('tab-calib'); if (!tab) return;
+      const sel = document.getElementById('calTank'), keep = sel.value, opts = calTanks();
+      sel.innerHTML = opts.map(t => `<option value="${esc(t.id)}">${esc(t.id)} ${esc(t.name || '')}</option>`).join('');
+      if (opts.some(t => t.id === keep)) sel.value = keep;
+      const mt = document.getElementById('calMeter'), km = mt.value; calMeters(); if ([...mt.options].some(o => o.value === km)) mt.value = km;
+      document.getElementById('calDate').value = getTodayISO();
+      document.getElementById('calNoSession').classList.toggle('hidden', !(isCalOperator() && !opts.length));
+      const ready = !!calLoadedAt, sch = ready ? calSchedule() : [], due = sch.filter(x => x.rank <= 1);
+      const canFill = !isViewer();
+      document.getElementById('calSchBody').innerHTML = !ready ? '<tr><td colspan="6" class="text-slate-500">Memuat riwayat kalibrasi...</td></tr>' : sch.map(x => `<tr><td class="font-mono text-sky-300">${esc(x.t.id)}</td><td>${esc(x.m.label)}</td><td>${x.last ? tglID(x.last.date) : '-'}</td><td>${tglID(x.due)}</td><td class="${x.cls} font-semibold">${x.label}</td><td>${canFill ? `<button type="button" data-t="${esc(x.t.id)}" data-m="${esc(x.m.id)}" onclick="calStart(this.dataset.t, this.dataset.m)" class="px-2 py-1 rounded bg-sky-600 text-white">Kalibrasi</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="text-slate-500">Belum ada tangki yang ditugaskan</td></tr>';
+      document.getElementById('calBody').innerHTML = calAll().map(t => { const c = t.calib; return `<tr><td>${tglID(t.date)}</td><td class="font-mono text-sky-300">${esc(t.tankId)}</td><td>${esc(c.meterLabel)}</td><td class="text-right font-mono">${esc(c.before)}</td><td class="text-right font-mono">${esc(c.after)}</td><td class="text-right font-mono">${c.errPct ?? '-'}${c.errPct != null ? ' %' : ''}</td><td class="${c.pass === false ? 'text-rose-300' : 'text-emerald-300'}">${c.pass == null ? '-' : c.pass ? 'LULUS' : 'PERLU SETEL'}</td><td>${esc(t.fuelman)}</td><td>${esc(t.note)}</td></tr>`; }).join('') || '<tr><td colspan="9" class="text-slate-500">Belum ada catatan kalibrasi</td></tr>';
+      // Notifikasi: angka di menu, pita di atas halaman, dan satu kali pesan setelah login
+      const allowed = !!getActiveAccount() && moduleAllowed('calib'), n = allowed ? due.length : 0;
+      const badge = document.getElementById('calBadge'); badge.textContent = n; badge.classList.toggle('hidden', !n);
+      const banner = document.getElementById('calBanner');
+      banner.classList.toggle('hidden', !n || !tab.classList.contains('hidden'));
+      banner.textContent = n ? `⏰ Kalibrasi sudah waktunya: ${[...new Set(due.map(x => x.t.id))].join(', ')}. Ketuk untuk membuka jadwal.` : '';
+      if (n && !calNotified) { calNotified = true; showToast(`${n} totalisator sudah waktunya dikalibrasi`, 'warn'); }
     }
     function saveCalib(e) {
       e.preventDefault();
@@ -3109,12 +3204,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const g = id => document.getElementById(id).value.trim();
       const tank = calTanks().find(t => t.id === g('calTank')); if (!tank) return showToast('Pilih tangki. Fuelman harus membuka sesi tangki dulu.', 'warn');
       const meter = calMeterList(tank).find(m => m.id === g('calMeter'));
-      const before = parseFloat(g('calBefore')), after = parseFloat(g('calAfter')), note = g('calNote');
-      if (!meter || !(before >= 0) || !(after >= 0) || !note) return showToast('Lengkapi totalisator sebelum, sesudah, dan catatan', 'warn');
+      const res = calCompute();
+      if (!meter || !res) return showToast('Lengkapi 3 kali uji (akhir harus lebih besar dari awal)', 'warn');
+      if (!document.getElementById('calReturned').checked) return showToast('Centang dulu: solar uji sudah dikembalikan ke tangki', 'warn');
+      const note = g('calNote'), witness = g('calWitness');
+      if (!witness || (!res.pass && !note)) return showToast(!witness ? 'Nama saksi wajib diisi' : 'Hasil di luar batas, catatan wajib diisi', 'warn');
       const ses = state.sessions.find(s => s.status === 'OPEN' && s.tankId === tank.id);
-      state.transactions.unshift({ ts: Date.now(), tx_ref: `KAL-${Date.now().toString(36).toUpperCase()}`, date: getTodayISO(), tankId: tank.id, material: tankMats(tank)[0], shift: ses ? ses.shift : '', type: 'KALIBRASI', unit: 'KALIBRASI', zone: tank.zone, blockLc: '-', hmKm: 0, litersIn: 0, litersOut: 0, yonyouDoc: '', sessionId: ses ? ses.id : '', fuelman: getActiveAccount().name, note, calib: { meterId: meter.id, meterLabel: meter.label, before, after } });
+      const before = res.trials[0].start, after = res.trials[res.trials.length - 1].end;
+      state.transactions.unshift({ ts: Date.now(), tx_ref: `KAL-${Date.now().toString(36).toUpperCase()}`, date: getTodayISO(), tankId: tank.id, material: tankMats(tank)[0], shift: ses ? ses.shift : '', type: 'KALIBRASI', unit: 'KALIBRASI', zone: tank.zone, blockLc: '-', hmKm: 0, litersIn: 0, litersOut: 0, yonyouDoc: '', sessionId: ses ? ses.id : '', fuelman: getActiveAccount().name, note, calib: { meterId: meter.id, meterLabel: meter.label, before, after, errPct: res.errPct, factor: res.factor, pass: res.pass, witness, trials: res.trials } });
       if (!ses) { const m = tank.meters.find(x => x.id === meter.id); if (m) m.end = after; }
-      saveState(); document.getElementById('calForm').reset(); openCalib(); renderAll(); showToast('Kalibrasi tersimpan', 'success');
+      saveState(); document.getElementById('calForm').reset(); calCompute(); renderAll(); showToast(res.pass ? 'Kalibrasi tersimpan: LULUS' : 'Tersimpan: PERLU PENYETELAN', res.pass ? 'success' : 'warn');
     }
     function closeExecModal() { document.getElementById('execModal').classList.add('hidden'); }
 
@@ -3819,6 +3918,7 @@ function renderAll() {
       renderReport();
       renderWhRequests();
       applyModuleAccess();
+      calLoad(); renderCalib();
       processDeepLink();
     }
 
