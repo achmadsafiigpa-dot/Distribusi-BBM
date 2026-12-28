@@ -34,6 +34,7 @@
     .glass-card { background: #0f172a; border: 1px solid #1e293b; }
     .nav-active { background: #0284c7; color: #fff; }
     #giScroll thead th{position:sticky;top:0;z-index:5;background:#fff}
+    #giBody td{user-select:none;cursor:cell}
     #giScroll .gi-col{background:#dbeafe!important;color:#0f172a!important}
     .tbl th, .tbl td { padding: 8px 10px; white-space: nowrap; vertical-align: middle; }
     .tbl th { font-size: 11px; font-weight: 600; color: #94a3b8; border-bottom: 1px solid #1e293b; }
@@ -494,7 +495,7 @@
               <input type="text" id="giBulkNo" placeholder="No. GI untuk semua yang dipilih" onkeydown="if (event.key === 'Enter') saveGiBulk()" class="w-56 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono" />
               <button onclick="saveGiBulk()" class="px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white">Simpan GI ke terpilih</button>
             </div>
-            <div class="flex flex-wrap items-center gap-2 text-[11px]"><button type="button" onclick="giCopy()" class="px-3 py-1 rounded bg-sky-600 text-white font-semibold">📋 Salin kolom</button><span class="text-slate-400">Klik judul kolom, lalu Ctrl+C atau tombol ini (Shift+klik untuk beberapa kolom).</span></div>
+            
           <div id="giScroll" style="overflow:auto;max-height:70vh">
             <table class="w-full tbl text-left"><thead><tr><th><input type="checkbox" id="giAll" onchange="giToggleAll(this.checked)" title="Pilih semua yang tampil" /></th><th data-col="0" onclick="giColPick(0, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Waktu</th><th data-col="1" onclick="giColPick(1, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Request</th><th data-col="2" onclick="giColPick(2, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">No. MT Yonyou</th><th data-col="3" onclick="giColPick(3, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Unit</th><th data-col="4" onclick="giColPick(4, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Penerima (Operator)</th><th data-col="5" onclick="giColPick(5, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">HM/KM</th><th data-col="6" onclick="giColPick(6, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Divisi</th><th data-col="7" onclick="giColPick(7, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Tangki</th><th data-col="8" onclick="giColPick(8, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Material</th><th data-col="9" onclick="giColPick(9, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Liter</th><th data-col="10" onclick="giColPick(10, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Petugas</th><th data-col="11" onclick="giColPick(11, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">No. GI</th><th data-col="12" onclick="giColPick(12, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Note</th><th data-col="13" onclick="giColPick(13, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Status</th></tr></thead><tbody id="giBody"></tbody></table>
             </div>
@@ -2252,31 +2253,67 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const GI_COPY = [giWhen, t => txReqId(t), t => giYonyou(t), t => t.unit, t => giOperator(t), t => giHm(t), giDivisi, t => t.tankId, t => txMat(t), t => String(t.litersOut).replace('.', ','), t => t.fuelman, t => t.giNo, t => t.note, t => hasGi(t) ? 'SUDAH GI' : 'BELUM GI'];
     const giCols = new Set();
     let giRows = [];
+    // Pilih sel seperti Excel: klik 1 sel, seret / Shift+klik untuk blok, klik judul untuk 1 kolom
+    let giCell = null, giDrag = false; // {a: sel awal, b: sel akhir}, tiap sel = {ref, col}
+    const giRefs = () => [...document.querySelectorAll('#giBody [data-sel]')].map(x => x.dataset.sel);
+    function giBlock() {
+      if (!giCell) return null;
+      const refs = giRefs(), r = [refs.indexOf(giCell.a.ref), refs.indexOf(giCell.b.ref)].sort((x, y) => x - y), c = [giCell.a.col, giCell.b.col].sort((x, y) => x - y);
+      return r[0] < 0 ? null : { refs: refs.slice(r[0], r[1] + 1), c0: c[0], c1: c[1] };
+    }
     function giColMark() {
-      document.querySelectorAll('#giScroll tr').forEach(tr => [...tr.cells].forEach((c, i) => c.classList.toggle('gi-col', giCols.has(i - 1) && tr.cells.length > 1)));
+      const block = giBlock(), inBlock = new Set(block ? block.refs : []);
+      document.querySelectorAll('#giScroll tr').forEach(tr => {
+        const ref = tr.querySelector('[data-sel]')?.dataset.sel;
+        [...tr.cells].forEach((c, i) => c.classList.toggle('gi-col', tr.cells.length > 1 && (giCols.has(i - 1) || (inBlock.has(ref) && i - 1 >= block.c0 && i - 1 <= block.c1))));
+      });
     }
     function giColPick(k, many) {
       const had = giCols.has(k);
       if (!many) giCols.clear();
       had && (many || !giCols.size) ? giCols.delete(k) : giCols.add(k);
+      giCell = null;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       getSelection().removeAllRanges();
       giColMark();
     }
+    const giCellAt = el => {
+      const td = el.closest && el.closest('#giBody td'); if (!td || td.cellIndex < 1) return null;
+      const ref = td.parentElement.querySelector('[data-sel]')?.dataset.sel;
+      return ref ? { ref, col: td.cellIndex - 1 } : null;
+    };
+    document.addEventListener('mousedown', e => {
+      const p = e.button === 0 && !e.target.closest('button') && giCellAt(e.target); if (!p) return;
+      giCols.clear(); giCell = { a: e.shiftKey && giCell ? giCell.a : p, b: p }; giDrag = e.target.tagName !== 'INPUT';
+      if (giDrag && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      getSelection().removeAllRanges(); giColMark();
+    });
+    document.addEventListener('mouseover', e => { const p = giDrag && giCellAt(e.target); if (p && giCell) { giCell.b = p; giColMark(); } });
+    document.addEventListener('mouseup', () => { giDrag = false; });
     function giCopy() {
-      if (!giCols.size) return showToast('Klik judul kolom dulu', 'warn');
-      const cols = [...giCols].sort((a, b) => a - b), list = giSel.size ? giRows.filter(t => giSel.has(t.tx_ref)) : giRows;
+      const block = giBlock(), byRef = new Map(giRows.map(t => [t.tx_ref, t]));
+      let cols, list;
+      if (block) { list = block.refs.map(r => byRef.get(r)).filter(Boolean); cols = []; for (let c = block.c0; c <= block.c1; c++) cols.push(c); }
+      else { cols = [...giCols].sort((a, b) => a - b); list = giSel.size ? giRows.filter(t => giSel.has(t.tx_ref)) : giRows; }
+      if (!list.length || !cols.length) return;
       const text = list.map(t => cols.map(k => String(GI_COPY[k](t) ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
-      const done = () => showToast(`${list.length} baris disalin`, 'success');
+      const done = () => showToast(list.length * cols.length === 1 ? `Disalin: ${text || '(kosong)'}` : `${list.length} baris disalin`, 'success');
       const old = () => { const x = document.createElement('textarea'); x.value = text; x.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(x); x.select(); const ok = document.execCommand('copy'); x.remove(); ok ? done() : showToast('Gagal menyalin', 'error'); };
       navigator.clipboard?.writeText ? navigator.clipboard.writeText(text).then(done, old) : old();
     }
     document.addEventListener('keydown', e => {
-      if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== 'c' || !giCols.size || document.getElementById('tab-gi').classList.contains('hidden')) return;
-      const el = document.activeElement;
-      // teks yang diblok di dalam kotak isian tetap disalin seperti biasa
-      if (el && el.tagName === 'INPUT' && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) return;
-      e.preventDefault(); giCopy();
+      if (document.getElementById('tab-gi').classList.contains('hidden') || (!giCell && !giCols.size)) return;
+      const el = document.activeElement, typing = el && el.tagName === 'INPUT' && el.type !== 'checkbox';
+      if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'c') {
+        if (typing && el.selectionStart !== el.selectionEnd) return; // teks yang diblok disalin seperti biasa
+        e.preventDefault(); return giCopy();
+      }
+      const move = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+      if (!move || typing || !giCell) return;
+      const refs = giRefs(), r = Math.min(refs.length - 1, Math.max(0, refs.indexOf(giCell.b.ref) + move[0]));
+      const p = { ref: refs[r], col: Math.min(GI_COPY.length - 1, Math.max(0, giCell.b.col + move[1])) };
+      e.preventDefault(); giCell = { a: e.shiftKey ? giCell.a : p, b: p }; giColMark();
+      document.querySelector('#giBody .gi-col')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
     function renderGi() {
       const body = document.getElementById('giBody'); if (!body) return;
