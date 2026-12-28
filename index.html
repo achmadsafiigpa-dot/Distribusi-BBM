@@ -2625,8 +2625,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         if (r.type !== 'TRANSFER' && !r.unit) bad.push('unit/sumber');
         if (r.type === 'OUT' && r.unit && state.units.length && !state.units.some(u => u.code.toUpperCase() === r.unit.toUpperCase())) bad.push('unit (tidak ada di Master Unit)');
         // Fuel truck boleh di form OUT untuk mengisi tangki mesinnya (tangki bawah): wajib HM/KM
-        const ftEngine = r.type === 'OUT' && /^FT\d/i.test(r.unit) && state.tanks.some(t => t.id === r.unit.toUpperCase());
-        if (ftEngine && !(miNum(r.hm || '0') > 0)) bad.push('HM/KM (wajib untuk isi mesin FT; isi muatan FT pakai form TRANSFER)');
+        const ftEngine = r.type === 'OUT' && /^(FT|DT)\d/i.test(r.unit) && state.tanks.some(t => t.id === r.unit.toUpperCase());
+        if (ftEngine && !(miNum(r.hm || '0') > 0)) bad.push('HM/KM (wajib untuk isi mesin truk; isi muatan pakai form TRANSFER)');
         if (ftEngine) r.unit = `${r.unit.toUpperCase()} (MESIN)`;
         if (r.type !== 'TRANSFER' && (state.tanks.some(t => t.id === r.unit.toUpperCase()) || /DISTRIBUSI|TRANSFER|MUTASI/i.test(r.unit))) bad.push('unit/sumber (antar tangki pakai form TRANSFER)');
         if (bad.length) errors.push(`Baris ${i + 1}: cek ${bad.join(', ')}`);
