@@ -139,6 +139,111 @@
     });
   })();
   </script>
+  <style>
+    /* ===== Tampilan HP ===== */
+    @media (max-width:639px){
+      header.sticky{height:auto;min-height:40px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+      header.sticky>div:last-child{width:100%;flex-wrap:wrap}
+      header.sticky #accountSwitcher{flex:1 1 100%;min-width:0}
+      header.sticky>div:last-child>button{flex:1 1 0;min-height:36px}
+      main{padding:8px!important}
+      main input:not([type=checkbox]):not([type=radio]),main select,main textarea,.fixed input:not([type=checkbox]):not([type=radio]),.fixed select,.fixed textarea{font-size:16px!important;min-height:40px}
+      main button{min-height:36px}
+      #reqSearch{width:100%}
+      table.m-card,table.m-card tbody,table.m-card tfoot,table.m-card tr{display:block;width:100%}
+      table.m-card thead{display:none}
+      table.m-card tbody tr{border:1px solid #cbd5e1;border-radius:12px;margin-bottom:8px;padding:4px 0;background:#fff}
+      table.m-card td{display:block;position:relative;width:auto!important;min-height:28px;padding:5px 10px 5px 40%!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere;border:0}
+      table.m-card td::before{content:attr(data-label);position:absolute;left:10px;top:5px;width:34%;font-size:11px;font-weight:600;color:#64748b}
+      table.m-card td:not([data-label]),table.m-card td[data-label=""]{padding-left:10px!important}
+      table.m-card td[data-label="Aksi"]{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px!important;border-top:1px solid #e2e8f0}
+      table.m-card td[data-label="Aksi"]::before{content:none}
+      table.m-card td[data-label="Aksi"]>*{flex:1 1 40%;margin:0!important;text-align:center;font-size:12px}
+      table.m-card tr.hidden,table.m-card td.hidden{display:none!important}
+    }
+  </style>
+  <script>
+  // Di HP, tabel ditampilkan sebagai kartu: tiap sel diberi label dari judul kolomnya
+  addEventListener('DOMContentLoaded', () => {
+    let queued = false;
+    const label = () => {
+      queued = false;
+      document.querySelectorAll('table.tbl').forEach(t => {
+        if (t.closest('#giScroll') || !t.tHead || t.tHead.rows.length !== 1) return;
+        const heads = [...t.tHead.rows[0].cells];
+        if (heads.some(h => h.colSpan > 1)) return;
+        t.classList.add('m-card');
+        [...t.tBodies, t.tFoot].filter(Boolean).forEach(body => [...body.rows].forEach(row => {
+          let col = 0;
+          [...row.cells].forEach(c => {
+            const text = c.colSpan > 1 ? '' : (heads[col] ? heads[col].textContent.trim() : '');
+            if (c.getAttribute('data-label') !== text) c.setAttribute('data-label', text);
+            col += c.colSpan;
+          });
+        }));
+      });
+    };
+    new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(label); } }).observe(document.body, { childList: true, subtree: true });
+    label();
+  });
+  </script>
+  <meta name="theme-color" content="#14274a" />
+  <style>
+    /* ===== Tema gradasi navy ===== */
+    body{background:#f5f7fa!important}
+    header.sticky{background:linear-gradient(135deg,#14274a,#2f6690)!important;border-color:#14274a!important}
+    #hdrAccountName,#hdrQuickStats{color:#fff!important}
+    header.sticky .chip,header.sticky .chip *,#reqInfoCounts{background:#eaf0f7!important;color:#1e3a5f!important;border-color:#eaf0f7!important}
+    header.sticky>div>button.bg-emerald-700{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.7)!important;color:#fff!important}
+    body button.bg-sky-600,body button.bg-sky-500,body button.nav-active,body button[onclick^="followUpApproval"],main button[onclick^="exportRequestsExcel"]{background:linear-gradient(135deg,#14274a,#2f6690)!important;color:#fff!important}
+    body button.bg-sky-600 *,body button.nav-active *{color:#fff!important}
+    #requestsTableBody button.bg-sky-600,#requestsTableBody button.bg-sky-600 *{background:#eaf0f7!important;color:#1e3a5f!important}
+    main .text-sky-300,main .text-sky-400,#loginOverlay .text-sky-400{color:#1e3a5f!important}
+    /* Kartu judul Request BBM */
+    #tab-requests>div:first-child{background:linear-gradient(135deg,#14274a,#2f6690)!important;border-color:#14274a!important}
+    #tab-requests>div:first-child span,#tab-requests>div:first-child b{color:#fff!important}
+    #tab-requests>div:first-child #reqInfoCounts{color:#1e3a5f!important}
+    #tab-requests>div:first-child>button{background:#fff!important;color:#14274a!important}
+    .mi{display:inline-block;vertical-align:middle;flex:none}
+    #adminToggle{justify-content:flex-start!important}#adminToggle>:last-child:not(.mi){margin-left:auto}
+  </style>
+  <script>
+  // Ikon menu monokrom (garis), mengikuti warna teks
+  const NAV_ICONS = {
+    requests:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h6"/>',
+    approval:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+    ktu:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+    dispatch:'<path d="M2 6h11v10H2zM13 9h5l3 4v3h-8z"/><circle cx="6" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+    ft:'<path d="M4 21V4h10v17M3 21h12M6 7h6v4H6zM14 9h3v8a2 2 0 0 0 4 0V8l-3-3"/>',
+    gi:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+    print:'<path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7z"/>',
+    manual:'<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+    divisi:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/>',
+    opname:'<path d="M9 4H5v17h14V4h-4M9 3h6v4H9z"/><path d="M8 14l3 3 5-6"/>',
+    timesheet:'<path d="M9 4H5v17h14V4h-4M9 3h6v4H9zM8 12h8M8 16h8"/>',
+    calib:'<path d="M9 3h6M10 3v6l-6 10a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10"/>',
+    master:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    report:'<path d="M4 3v18h17M8 17v-5M13 17V7M18 17v-8"/>',
+    detail:'<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+    dashboard:'<path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/>',
+    admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+    more:'<path d="M4 7h16M4 12h16M4 17h16"/>'
+  };
+  const navIcon = (key, size = 24) => `<svg class="mi" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS[key] || NAV_ICONS.requests}</svg>`;
+  // Ganti emoji di menu samping dengan ikon yang sama
+  addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('#sidebar nav [data-tab].nav-item, #adminToggle').forEach(b => {
+      const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      let n; while ((n = w.nextNode()) && !n.textContent.trim());
+      if (!n) return;
+      const rest = n.textContent.replace(/^[\s\p{Extended_Pictographic}\uFE0F\u200D]+/u, '');
+      if (rest === n.textContent.trimStart()) return;
+      n.textContent = ' ' + rest;
+      const t = document.createElement('template'); t.innerHTML = navIcon(b.dataset.tab || 'admin', 16);
+      n.parentNode.insertBefore(t.content, n);
+    });
+  });
+  </script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased text-xs">
   <div id="toastContainer" class="fixed top-12 right-3 z-[70] flex flex-col gap-1.5 max-w-xs w-full pointer-events-none"></div>
@@ -2917,8 +3022,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const wrap = document.createElement('div'); wrap.style.display = 'flex';
       const item = (icon, label, badge, isActive, fn) => {
         const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', label); if (isActive) x.setAttribute('aria-current', 'page');
-        x.style.cssText = 'position:relative;flex:1 1 0;min-width:0;padding:7px 2px 6px;text-align:center;font-weight:700;border-top:3px solid ' + (isActive ? '#047857;color:#047857;background:#ecfdf5' : 'transparent;color:#475569');
-        const i = document.createElement('div'); i.textContent = icon; i.style.cssText = 'font-size:20px;line-height:24px';
+        x.style.cssText = 'position:relative;flex:1 1 0;min-width:0;padding:7px 2px 6px;text-align:center;font-weight:700;border-top:3px solid ' + (isActive ? '#1e3a5f;color:#1e3a5f;background:#eaf0f7' : 'transparent;color:#6b6b6b');
+        const i = document.createElement('div'); i.innerHTML = icon; i.style.cssText = 'height:24px';
         const t = document.createElement('div'); t.textContent = label; t.style.cssText = 'font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
         x.append(i, t);
         if (badge) { const d = document.createElement('span'); d.textContent = badge; d.style.cssText = 'position:absolute;top:3px;right:18%;background:#dc2626;color:#fff;border-radius:9px;font-size:10px;padding:0 5px'; x.appendChild(d); }
@@ -2926,9 +3031,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       };
       shown.forEach(b => {
         const badge = [...b.querySelectorAll('span:not(.hidden)')].map(e => e.textContent.trim()).find(v => /^[1-9]\d*$/.test(v));
-        item(b.textContent.trim().split(/\s+/)[0], NAV_SHORT[b.dataset.tab] || b.dataset.tab, badge, b === active, () => { if (b.dataset.tab === 'master') toggleSidebar(true); b.click(); window.scrollTo(0, 0); });
+        item(navIcon(b.dataset.tab), NAV_SHORT[b.dataset.tab] || b.dataset.tab, badge, b === active, () => { if (b.dataset.tab === 'master') toggleSidebar(true); b.click(); window.scrollTo(0, 0); });
       });
-      item('☰', 'Lainnya', '', false, () => toggleSidebar(true));
+      item(navIcon('more'), 'Lainnya', '', false, () => toggleSidebar(true));
       bar.replaceChildren(wrap);
     }
     addEventListener('resize', () => bottomNav());
@@ -2949,8 +3054,22 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       let p = String((m && m.phone) || '').replace(/\D/g, '').replace(/^0/, '62');
       if (!p) showToast('No. WhatsApp manager belum diisi, pilih kontak manual di WhatsApp', 'warn');
       const total = r.lines.reduce((s, l) => s + (Number(l.liters) || 0), 0);
-      const text = `Yth. ${m ? m.name : r.manager},\nMohon approval request BBM berikut:\nNo: ${r.id}\nTanggal: ${r.date} ${r.time}\nPemohon: ${r.requestorName} (${r.division})\nUnit: ${r.lines.map(l => `${l.unitCode} ${l.liters} L`).join(', ')}\nTotal: ${total} L\n\nLink: ${location.origin + location.pathname}`;
-      window.open('https://wa.me/' + p + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+      const tgl = new Date(r.date + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+      const text = [
+        `Yth. Bapak/Ibu *${m ? m.name : r.manager}* 🙏`, '',
+        'Mohon approval request BBM berikut ⛽', '',
+        `📋 *No. Request:* ${r.id}`,
+        `📅 *Tanggal:* ${tgl}, ${r.time}`,
+        `👤 *Pemohon:* ${r.requestorName} (${r.division})`, '',
+        '🚜 *Daftar Unit:*',
+        ...r.lines.map(l => `• ${l.unitCode} : ${l.liters} L`), '',
+        `🛢️ *Total: ${total} L*`, '',
+        '✅ Silakan approve melalui link berikut:',
+        `🔗 ${location.origin + location.pathname.replace(/index\.html$/, '')}`, '',
+        'Terima kasih 🙏'
+      ].join('\n');
+      // api.whatsapp.com menjaga emoji tetap utuh (wa.me kadang merusaknya)
+      window.open('https://api.whatsapp.com/send?' + (p ? 'phone=' + p + '&' : '') + 'text=' + encodeURIComponent(text), '_blank', 'noopener');
     }
     let fmActiveSes = '', fmScanMode = false;
     function mySessions() { const a = getActiveAccount(); return a ? state.sessions.filter(x => x.status === 'OPEN' && x.fuelmanId === a.id) : []; }
