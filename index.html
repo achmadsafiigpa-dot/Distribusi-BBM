@@ -204,7 +204,7 @@
     #tab-requests>div:first-child span,#tab-requests>div:first-child b{color:#fff!important}
     #tab-requests>div:first-child #reqInfoCounts{color:#1e3a5f!important}
     #tab-requests>div:first-child>button{background:#fff!important;color:#14274a!important}
-    .mi{display:inline-block;vertical-align:middle;flex:none}
+    .mi{display:inline-block;vertical-align:middle;flex:none} #giDiv summary{list-style:none} #giDiv summary::-webkit-details-marker{display:none}
     #adminToggle{justify-content:flex-start!important}#adminToggle>:last-child:not(.mi){margin-left:auto}
   </style>
   <script>
@@ -630,7 +630,7 @@
               <span class="text-slate-400 self-center">s/d</span><input type="date" id="giTo" onchange="renderGi()" style="color-scheme:dark" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
               <input type="search" id="giUnit" oninput="renderGi()" placeholder="Filter unit" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" />
               <select id="giTank" onchange="renderGi()" aria-label="Filter tangki" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
-              <select id="giDiv" aria-label="Filter divisi" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
+              <details id="giDiv" class="relative"><summary class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 cursor-pointer select-none whitespace-nowrap">Semua divisi ▾</summary><div class="absolute left-0 z-30 mt-1 w-52 max-h-64 overflow-auto panel rounded-lg p-2 shadow-lg"><button type="button" onclick="giDivClear()" class="w-full mb-1 px-2 py-1 rounded bg-slate-800 border border-slate-700">Semua divisi (hapus pilihan)</button><div id="giDivList"></div></div></details>
               <select id="giMat" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"></select>
               <select id="giFilter" onchange="renderGi()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="WAIT">Belum GI</option><option value="DONE">Sudah GI</option><option value="ALL">Semua</option></select>
               <button type="button" onclick="giDownload()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">⬇ Download Excel</button>
@@ -2440,6 +2440,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const GI_COPY = [giWhen, t => txReqId(t), t => giYonyou(t), t => t.tankId, t => t.unit, t => giOperator(t), t => giHm(t), giDivisi, t => txMat(t), t => String(t.litersOut).replace('.', ','), t => t.fuelman, t => t.giNo, t => t.note, t => hasGi(t) ? 'SUDAH GI' : 'BELUM GI'];
     const giCols = new Set();
     let giDivAsked = false;
+    // Filter divisi: boleh pilih lebih dari satu (kosong = semua)
+    const giDivSel = new Set();
+    function giDivOptions(values) {
+      const list = [...new Set([...values.filter(Boolean), ...[...giDivSel].filter(v => v !== 'NONE')])].sort(), box = document.getElementById('giDivList'), sig = JSON.stringify(list);
+      if (box.dataset.sig !== sig) {
+        box.dataset.sig = sig;
+        box.innerHTML = [...list.map(d => [d, d]), ['NONE', 'Tanpa divisi']].map(([v, l]) => `<label class="flex items-center gap-2 px-1 py-1.5 cursor-pointer"><input type="checkbox" value="${esc(v)}" onchange="giDivPick(this)" ${giDivSel.has(v) ? 'checked' : ''} /> ${esc(l)}</label>`).join('');
+      }
+      const n = giDivSel.size, one = [...giDivSel][0];
+      document.querySelector('#giDiv summary').textContent = (!n ? 'Semua divisi' : n === 1 ? (one === 'NONE' ? 'Tanpa divisi' : one) : n + ' divisi') + ' ▾';
+    }
+    function giDivPick(el) { el.checked ? giDivSel.add(el.value) : giDivSel.delete(el.value); renderGi(); }
+    function giDivClear() { giDivSel.clear(); document.querySelectorAll('#giDivList input').forEach(c => c.checked = false); renderGi(); }
+    document.addEventListener('click', e => { const d = document.getElementById('giDiv'); if (d && d.open && !d.contains(e.target)) d.open = false; });
     // Divisi per baris dipilih dari DB Divisi
     function giDivCell(t, can) {
       const cur = giDivisi(t);
@@ -2530,15 +2544,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (body.contains(document.activeElement)) return;
       const opts = (vals, label) => [['ALL', label], ...[...new Set(vals.filter(Boolean))].sort().map(v => [v, v])];
       if (!divLoaded && !giDivAsked && !document.getElementById('tab-gi').classList.contains('hidden')) { giDivAsked = true; loadDivisions().then(renderGi); }
-      const divOpts = opts([...divList, ...all.map(giDivisi)], 'Semua divisi'); divOpts.push(['NONE', 'Tanpa divisi']);
-      fillSelect('giDiv', divOpts, 'ALL');
+      giDivOptions([...divList, ...all.map(giDivisi)]);
       fillSelect('giTank', opts(all.map(t => t.tankId), 'Semua tangki'), 'ALL');
       fillSelect('giMat', opts(all.map(txMat), 'Semua material'), 'ALL');
       const val = id => document.getElementById(id).value;
-      const f = val('giFilter'), q = val('giSearch').toLowerCase(), qu = val('giUnit').trim().toLowerCase(), dv = val('giDiv'), tk = val('giTank'), mt = val('giMat');
+      const f = val('giFilter'), q = val('giSearch').toLowerCase(), qu = val('giUnit').trim().toLowerCase(), dv = giDivSel, tk = val('giTank'), mt = val('giMat');
       const can = hasRole('ADMIN_WH');
       const rows = giRows = all.filter(t => (f === 'ALL' || (f === 'WAIT' && !hasGi(t)) || (f === 'DONE' && hasGi(t)))
-        && (!qu || String(t.unit || '').toLowerCase().includes(qu)) && (dv === 'ALL' || (dv === 'NONE' ? !giDivisi(t) : giDivisi(t) === dv)) && (tk === 'ALL' || t.tankId === tk) && (mt === 'ALL' || txMat(t) === mt)
+        && (!qu || String(t.unit || '').toLowerCase().includes(qu)) && (!dv.size || dv.has(giDivisi(t) || 'NONE')) && (tk === 'ALL' || t.tankId === tk) && (mt === 'ALL' || txMat(t) === mt)
         && (!q || [t.tx_ref, txReqId(t), giYonyou(t), t.unit, t.tankId, t.fuelman, giOperator(t), t.giNo, t.note].join(' ').toLowerCase().includes(q)));
       document.getElementById('giInfo').textContent = `${rows.length.toLocaleString('id-ID')} transaksi sesuai filter, ${wait.toLocaleString('id-ID')} belum GI pada rentang tanggal ini${rows.length > 300 ? ' (ditampilkan 300 terbaru; salin kolom tetap mengambil semua)' : ''}.`;
       const shown = new Set(rows.slice(0, 300).map(t => t.tx_ref));
