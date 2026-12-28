@@ -184,6 +184,7 @@
             <button data-tab="gi" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap text-[11px]">📦 List GI <span id="giBadge" class="hidden ml-auto px-1.5 rounded-full bg-amber-500 text-slate-900 text-[10px] font-bold"></span></button>
             <button data-tab="print" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap text-[11px]">🖨️ Cetak Timesheet</button>
             <button data-tab="manual" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap text-[11px]">✍️ Input Manual</button>
+            <button data-tab="divisi" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap text-[11px]">🏢 DB Divisi</button>
           </div>
         </div>
         <button data-tab="timesheet" class="nav-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 text-left whitespace-nowrap">📋 Fuelman & TS</button>
@@ -511,10 +512,18 @@
               <button onclick="printSheet(true)" class="px-3 py-1 rounded bg-indigo-600 text-white">Laporan Good Issue</button></div>
         </section>
 
+        <section id="tab-divisi" class="tab-panel hidden space-y-3">
+          <div class="panel rounded-xl p-3 text-[11px] space-y-2">
+            <div class="text-sm font-bold text-white">🏢 Database Divisi (<span id="divCount">0</span>)</div>
+            <div class="flex flex-wrap gap-2"><input id="divNew" placeholder="Nama divisi baru" onkeydown="if (event.key === 'Enter') divAdd()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><button type="button" onclick="divAdd()" class="px-3 py-1 rounded bg-emerald-600 text-white">+ Tambah</button><button type="button" onclick="divImport()" class="px-3 py-1 rounded bg-sky-600 text-white">Ambil dari data yang ada</button></div>
+            <div id="divBody" class="space-y-1"></div>
+          </div>
+        </section>
+
         <section id="tab-manual" class="tab-panel hidden space-y-3">
 <div class="panel rounded-xl p-3 text-[11px]">
 <div class="text-sm font-bold text-white">✍️ Input Manual Transaksi</div>
-              <div class="flex flex-wrap items-center gap-2 mt-2"><b>Tanggal:</b><input type="date" id="miDay" class="bg-slate-950 border border-slate-700 rounded px-2 py-1" /><b>Isi per tangki:</b><input id="miTank" list="miTankList" onchange="miPickTank()" placeholder="Semua tangki (ketik / pilih)" class="w-56 bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /><b>Fuelman:</b><input id="miFuel" placeholder="Nama fuelman" class="w-36 bg-slate-950 border border-slate-700 rounded px-2 py-1" /><span id="miMatBox" style="display:none"><b>Material:</b> <select id="miMatTop" class="bg-slate-950 border border-slate-700 rounded px-2 py-1"></select></span><datalist id="miTankList"></datalist><datalist id="miUnitList"></datalist></div>
+              <div class="flex flex-wrap items-center gap-2 mt-2"><b>Tanggal:</b><input type="date" id="miDay" class="bg-slate-950 border border-slate-700 rounded px-2 py-1" /><b>Isi per tangki:</b><input id="miTank" list="miTankList" onchange="miPickTank()" placeholder="Semua tangki (ketik / pilih)" class="w-56 bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /><b>Fuelman:</b><input id="miFuel" placeholder="Nama fuelman" class="w-36 bg-slate-950 border border-slate-700 rounded px-2 py-1" /><span id="miMatBox" style="display:none"><b>Material:</b> <select id="miMatTop" class="bg-slate-950 border border-slate-700 rounded px-2 py-1"></select></span><datalist id="miDivList"></datalist><datalist id="miSumberList"></datalist><datalist id="miTankList"></datalist><datalist id="miUnitList"></datalist></div>
               <div id="miTankInfo" class="mt-2"></div>
               <div class="flex gap-2 my-2">
                 <button id="miTab-IN" onclick="miShow('IN')" class="px-4 py-1.5 rounded font-bold border">⬇ IN (Terima)</button>
@@ -1113,7 +1122,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function isViewer() { const a = getActiveAccount(); return !!a && a.role === 'MANAJEMEN'; }
     function moduleAllowed(key) {
       if (key === 'detail') key = 'report'; // akses sama dengan Report Transaksi
-      if (key === 'print' || key === 'manual') key = 'gi'; // submenu Admin
+      if (key === 'print' || key === 'manual' || key === 'divisi') key = 'gi'; // submenu Admin
       const acc = getActiveAccount();
       if (!acc) return false;
       if (acc.role === 'ADMIN' || acc.role === 'MANAJEMEN') return true; // Manajemen: lihat semua menu
@@ -1129,7 +1138,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (tab === 'report') renderReport();
       if (tab === 'detail') renderDetail();
       if (tab === 'gi') renderGi();
-      if (tab === 'manual') { miTanks(); miShow(miMode); }
+      if (tab === 'manual') { miTanks(); miShow(miMode); loadDivisions(); }
+      if (tab === 'divisi') loadDivisions(true);
       if (tab === 'dispatch') renderWhRequests();
     }
     function applyModuleAccess() {
@@ -2424,7 +2434,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const css = 'bg-slate-950 border border-slate-700 rounded px-1 py-1';
       const mats = [...new Set(state.tanks.flatMap(tankMats))].sort();
       const field = k => k === 'mat' ? `<select data-k="mat" class="${css}"><option value=""></option>${mats.map(m => `<option>${esc(m)}</option>`).join('')}</select>`
-        : `<input data-k="${k}" ${k === 'time' ? 'type="time"' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' && miMode === 'OUT' ? 'list="miUnitList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
+        : `<input data-k="${k}" ${k === 'time' ? 'type="time"' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' ? `list="${miMode === 'OUT' ? 'miUnitList' : 'miSumberList'}" placeholder="ketik / pilih"` : k === 'divisi' ? 'list="miDivList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
       miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miHidden(k) ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}</tr>`.repeat(n));
     }
     // Pindah sel dengan tombol panah pada form input dan list GI
@@ -2495,7 +2505,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         return `<tr data-ref="${esc(t.tx_ref)}"><td>${tr ? 'TRANSFER' : Number(t.litersIn) > 0 ? 'IN' : 'OUT'}</td>${ED_FIELDS.map(([k]) => {
           const v = k === 'liters' ? Number(t.litersIn) || Number(t.litersOut) || 0 : k === 'hmKm' ? t.hmKm || '' : t[k] || '';
           const lock = tr && !['time', 'liters', 'yonyouDoc', 'note'].includes(k);
-          return `<td><input data-f="${k}" ${k === 'time' ? 'type="time"' : ''} value="${esc(v)}" ${lock ? 'disabled' : ''} class="${k === 'unit' ? 'w-36' : 'w-24'} bg-slate-950 border border-slate-700 rounded px-1 py-1 disabled:opacity-50" /></td>`;
+          const list = k === 'unit' ? (Number(t.litersIn) > 0 ? 'miSumberList' : 'miUnitList') : k === 'division' ? 'miDivList' : '';
+          return `<td><input data-f="${k}" ${k === 'time' ? 'type="time"' : ''} ${list ? `list="${list}" onfocus="this.dataset.old = this.value; this.placeholder = this.value; this.value = ''" onblur="if (!this.value) this.value = this.dataset.old"` : ''} value="${esc(v)}" ${lock ? 'disabled' : ''} class="${k === 'unit' ? 'w-36' : 'w-24'} bg-slate-950 border border-slate-700 rounded px-1 py-1 disabled:opacity-50" /></td>`;
         }).join('')}<td><button type="button" onclick="saveEdit(this.closest('tr'))" class="px-2 py-1 rounded bg-indigo-600 text-white">Simpan</button></td></tr>`;
       }).join('')}</tbody></table>`;
     }
@@ -2510,6 +2521,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         if (state.tanks.some(x => x.id === unit) || /DISTRIBUSI|TRANSFER|MUTASI/.test(unit)) return showToast('Antar tangki pakai form TRANSFER', 'warn');
         if (Number(t.litersOut) > 0 && state.units.length && !state.units.some(u => u.code.toUpperCase() === unit.replace(' (MESIN)', ''))) return showToast('Unit tidak ada di Master Unit', 'warn');
       }
+      if (!transfer && val('division') && val('division') !== (t.division || '') && divList.length && !divMatch(val('division'))) return showToast('Divisi tidak ada di DB Divisi', 'warn');
       const pair = transfer ? state.transactions.filter(x => x.manual && x.tx_ref.replace(/-[AB]$/, '') === t.tx_ref.replace(/-[AB]$/, '')) : [t];
       if (transfer && pair.length !== 2) return showToast('Pasangan transfer tidak lengkap, hubungi Admin Sistem', 'error');
       const changed = liters !== (Number(t.litersIn) || Number(t.litersOut));
@@ -2526,6 +2538,49 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       });
       ledgerAt = Date.now();
       saveState(); renderAll(); renderEdit(); miInfo(); showToast('Perubahan disimpan', 'success');
+    }
+    // ===== Database Divisi (fms_meta id 'divisions') =====
+    let divList = [], divLoaded = false;
+    const divKey = v => String(v || '').trim().replace(/\s+/g, ' ').toUpperCase();
+    const divMatch = v => divList.find(d => d === divKey(v)) || '';
+    async function loadDivisions(force) {
+      if (!divLoaded || force) {
+        if (CLOUD) {
+          const { data, error } = await sb.from('fms_meta').select('data').eq('id', 'divisions');
+          if (error) return showToast('Gagal memuat DB Divisi: ' + error.message, 'error');
+          divList = data[0]?.data?.list || [];
+        } else divList = lsGet('fms_divisions', []);
+        divLoaded = true;
+      }
+      renderDivisions();
+    }
+    function renderDivisions() {
+      document.getElementById('miDivList').innerHTML = divList.map(d => `<option value="${esc(d)}"></option>`).join('');
+      document.getElementById('miSumberList').innerHTML = [...new Set(state.transactions.filter(t => Number(t.litersIn) > 0 && t.type !== 'TRANSFER').map(t => divKey(t.unit)).filter(u => u && u !== '-' && !/TRANSFER|MUTASI|ADJUST|DISTRIBUSI/.test(u) && !state.tanks.some(k => k.id === u)))].sort().map(u => `<option value="${esc(u)}"></option>`).join('');
+      document.getElementById('divCount').textContent = divList.length;
+      document.getElementById('divBody').innerHTML = divList.map((d, i) => `<div class="flex gap-2"><input value="${esc(d)}" id="divRow${i}" class="w-72 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><button type="button" onclick="divRename(${i})" class="px-2 py-1 rounded bg-indigo-600 text-white">Simpan</button><button type="button" onclick="divRemove(${i})" class="px-2 py-1 rounded bg-rose-600 text-white">Hapus</button></div>`).join('') || '<div class="text-slate-400">Belum ada divisi.</div>';
+    }
+    async function divSave(change) {
+      if (!requireRole(['ADMIN_WH'], 'Kelola Divisi')) return false;
+      await loadDivisions(true); // ambil data terbaru supaya tidak menimpa perubahan admin lain
+      const list = [...new Set(change(divList).map(divKey).filter(Boolean))].sort();
+      if (CLOUD) {
+        const { error } = await sb.from('fms_meta').upsert({ id: 'divisions', data: { list } });
+        if (error) { showToast('Gagal menyimpan divisi: ' + error.message, 'error'); return false; }
+      } else lsSet('fms_divisions', list);
+      divList = list; renderDivisions(); showToast('DB Divisi disimpan', 'success'); return true;
+    }
+    async function divAdd() {
+      const el = document.getElementById('divNew'), v = el.value;
+      if (divKey(v) && await divSave(l => [...l, v])) el.value = '';
+    }
+    function divRename(i) { const old = divList[i], v = document.getElementById('divRow' + i).value; if (divKey(v)) divSave(l => l.map(d => d === old ? v : d)); }
+    function divRemove(i) { const old = divList[i]; if (confirm(`Hapus divisi ${old}? Transaksi lama tidak berubah.`)) divSave(l => l.filter(d => d !== old)); }
+    function divImport() {
+      const found = [...state.transactions.map(t => t.division || t.divisi), ...state.requests.map(r => r.division), ...state.accounts.map(a => a.division)].map(divKey).filter(d => d && d !== '-');
+      const fresh = [...new Set(found)].filter(d => !divList.includes(d));
+      if (!fresh.length) return showToast('Tidak ada divisi baru di data yang dimuat', 'info');
+      if (confirm(`Tambahkan ${fresh.length} divisi?\n\n${fresh.slice(0, 20).join(', ')}${fresh.length > 20 ? ', ...' : ''}`)) divSave(l => [...l, ...fresh]);
     }
     function miPaste(e) {
       const text = e.clipboardData.getData('text'), el = e.target.closest('[data-k]');
@@ -2550,6 +2605,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     async function miSave() {
       if (!requireRole(['ADMIN_WH'], 'Input manual transaksi')) return;
       const msg = document.getElementById('miMsg'), btn = document.getElementById('miSave');
+      await loadDivisions();
       const mats = new Set(state.tanks.flatMap(tankMats)), errors = [], items = [], used = [];
       const mode = miMode;
       [...miBody().rows].forEach((tr, i) => {
@@ -2559,6 +2615,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const date = miDate(document.getElementById('miDay').value), liters = miNum(r.liters), mat = r.mat.toUpperCase();
         const tank = state.tanks.find(t => t.id === r.tank.toUpperCase()), dest = state.tanks.find(t => t.id === r.dest.toUpperCase());
         const bad = [];
+        if (r.divisi && divList.length) { const d = divMatch(r.divisi); d ? r.divisi = d : bad.push('divisi (tidak ada di DB Divisi)'); }
         if (!date) bad.push('tanggal');
         if (r.time && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(r.time)) bad.push('jam');
         if (!tank) bad.push('tangki');
@@ -2651,7 +2708,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       w.document.close(); w.focus(); w.print();
     }
     // Menu bawah HP & tablet: mengikuti hak akses akun, menu aktif disorot, maksimal 4 + Lainnya
-    const NAV_SHORT = { requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', gi: 'List GI', print: 'Cetak', manual: 'Input', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
+    const NAV_SHORT = { requests: 'Request', approval: 'Approval', ktu: 'KTU', dispatch: 'Rute FT', timesheet: 'Fuelman', gi: 'List GI', print: 'Cetak', manual: 'Input', divisi: 'Divisi', master: 'Master', report: 'Report', detail: 'Detail', dashboard: 'Dashboard' };
     function bottomNav() {
       let bar = document.getElementById('bottomNav');
       if (!bar) {
