@@ -3371,7 +3371,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
           if (byCode.has(code)) {
             const existing = byCode.get(code);
-            existing.name = name || existing.name;
+            if (name !== code) existing.name = name; // nama kosong/sama dengan kode tidak menimpa nama lama
             if (category) existing.category = category;
             if (brand) existing.brand = brand;
             if (vraYonyou) existing.vraYonyou = vraYonyou;
