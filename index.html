@@ -494,7 +494,7 @@
               <input type="text" id="giBulkNo" placeholder="No. GI untuk semua yang dipilih" onkeydown="if (event.key === 'Enter') saveGiBulk()" class="w-56 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 font-mono" />
               <button onclick="saveGiBulk()" class="px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white">Simpan GI ke terpilih</button>
             </div>
-            <div class="text-[11px] text-slate-400">Klik judul kolom lalu tekan Ctrl+C untuk menyalin (Shift+klik untuk beberapa kolom).</div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px]"><button type="button" onclick="giCopy()" class="px-3 py-1 rounded bg-sky-600 text-white font-semibold">📋 Salin kolom</button><span class="text-slate-400">Klik judul kolom, lalu Ctrl+C atau tombol ini (Shift+klik untuk beberapa kolom).</span></div>
           <div id="giScroll" style="overflow:auto;max-height:70vh">
             <table class="w-full tbl text-left"><thead><tr><th><input type="checkbox" id="giAll" onchange="giToggleAll(this.checked)" title="Pilih semua yang tampil" /></th><th data-col="0" onclick="giColPick(0, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Waktu</th><th data-col="1" onclick="giColPick(1, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Request</th><th data-col="2" onclick="giColPick(2, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">No. MT Yonyou</th><th data-col="3" onclick="giColPick(3, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Unit</th><th data-col="4" onclick="giColPick(4, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Penerima (Operator)</th><th data-col="5" onclick="giColPick(5, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">HM/KM</th><th data-col="6" onclick="giColPick(6, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Divisi</th><th data-col="7" onclick="giColPick(7, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Tangki</th><th data-col="8" onclick="giColPick(8, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Material</th><th data-col="9" onclick="giColPick(9, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Liter</th><th data-col="10" onclick="giColPick(10, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Petugas</th><th data-col="11" onclick="giColPick(11, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">No. GI</th><th data-col="12" onclick="giColPick(12, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Note</th><th data-col="13" onclick="giColPick(13, event.shiftKey)" title="Klik untuk pilih kolom, lalu Ctrl+C" style="cursor:pointer;user-select:none">Status</th></tr></thead><tbody id="giBody"></tbody></table>
             </div>
@@ -1110,7 +1110,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const acc = getActiveAccount();
       if (!acc) return false;
       if (acc.role === 'ADMIN' || acc.role === 'MANAJEMEN') return true; // Manajemen: lihat semua menu
-      if (key === 'master') return false;
+      if (key === 'master') return acc.role === 'ADMIN_WH'; // hanya Database Unit
       return (state.roleModules[acc.role] || DEFAULT_ROLE_MODULES[acc.role] || []).includes(key);
     }
     function showTab(tab) {
@@ -1128,7 +1128,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function applyModuleAccess() {
       document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('hidden', !moduleAllowed(b.dataset.tab)));
       document.getElementById('adminGroup').classList.toggle('hidden', !moduleAllowed('gi'));
-      const adm = isAdminAcc() || isViewer();
+      const whUnit = getActiveAccount()?.role === 'ADMIN_WH';
+      const adm = isAdminAcc() || isViewer() || whUnit;
+      document.querySelectorAll('.master-sub').forEach(b => b.classList.toggle('hidden', whUnit && b.dataset.masterSub !== 'units'));
       if (!adm) { toggleMasterMenu(false); document.querySelectorAll('.master-card').forEach(c => c.classList.add('hidden')); }
       document.getElementById('masterSubmenu').parentElement.classList.toggle('hidden', !adm);
       const cur = document.querySelector('.tab-panel:not(.hidden)');
@@ -1176,7 +1178,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
 
     function openMasterSection(section) {
-      if (!isAdminAcc()) return showToast('Database hanya bisa diakses ADMIN', 'error');
+      if (!isAdminAcc() && !(section === 'units' && getActiveAccount()?.role === 'ADMIN_WH')) return showToast('Database hanya bisa diakses ADMIN', 'error');
       document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('nav-active'));
       const masterBtn = document.querySelector('.nav-item[data-tab="master"]');
       if (masterBtn) masterBtn.classList.add('nav-active');
@@ -2258,14 +2260,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!many) giCols.clear();
       had && (many || !giCols.size) ? giCols.delete(k) : giCols.add(k);
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      getSelection().removeAllRanges();
       giColMark();
     }
-    document.addEventListener('copy', e => {
-      const el = document.activeElement;
-      if (!giCols.size || document.getElementById('tab-gi').classList.contains('hidden') || String(getSelection()) || (el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && el.type !== 'checkbox')) return;
+    function giCopy() {
+      if (!giCols.size) return showToast('Klik judul kolom dulu', 'warn');
       const cols = [...giCols].sort((a, b) => a - b), list = giSel.size ? giRows.filter(t => giSel.has(t.tx_ref)) : giRows;
-      e.clipboardData.setData('text/plain', list.map(t => cols.map(k => String(GI_COPY[k](t) ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n'));
-      e.preventDefault(); showToast(`${list.length} baris disalin`, 'success');
+      const text = list.map(t => cols.map(k => String(GI_COPY[k](t) ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+      const done = () => showToast(`${list.length} baris disalin`, 'success');
+      const old = () => { const x = document.createElement('textarea'); x.value = text; x.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(x); x.select(); const ok = document.execCommand('copy'); x.remove(); ok ? done() : showToast('Gagal menyalin', 'error'); };
+      navigator.clipboard?.writeText ? navigator.clipboard.writeText(text).then(done, old) : old();
+    }
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== 'c' || !giCols.size || document.getElementById('tab-gi').classList.contains('hidden')) return;
+      const el = document.activeElement;
+      // teks yang diblok di dalam kotak isian tetap disalin seperti biasa
+      if (el && el.tagName === 'INPUT' && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd) return;
+      e.preventDefault(); giCopy();
     });
     function renderGi() {
       const body = document.getElementById('giBody'); if (!body) return;
@@ -2393,6 +2404,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       else { for (let c = td; !next && (c = dir > 0 ? c.nextElementSibling : c.previousElementSibling);) next = pick(c); }
       e.preventDefault();
       if (next) { next.focus(); if (next.select && next.type !== 'checkbox') next.select(); }
+    });
+    // Enter di form input manual: turun ke baris bawah pada kolom yang sama
+    document.addEventListener('keydown', e => {
+      const el = e.target;
+      if (e.key !== 'Enter' || e.isComposing || !el.closest || !el.closest('#miForms tbody')) return;
+      const td = el.closest('td'), tr = td.parentElement;
+      setTimeout(() => { // beri waktu pilihan dari daftar saran masuk dulu
+        if (!tr.nextElementSibling) miAdd(1), miShow(miMode);
+        const next = tr.nextElementSibling?.cells[td.cellIndex]?.querySelector('input,select');
+        if (next) { next.focus(); if (next.select) next.select(); }
+      });
     });
     function miPaste(e) {
       const text = e.clipboardData.getData('text'), el = e.target.closest('[data-k]');
@@ -3105,12 +3127,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('addUnitForm').reset(); document.getElementById('unitEditCode').value = ''; document.getElementById('unitCode').readOnly = false;
     }
     function openUnitForm() {
-      if (!requireRole(['ADMIN'], 'Kelola Unit')) return;
+      if (!requireRole(['ADMIN', 'ADMIN_WH'], 'Kelola Unit')) return;
       resetUnitFormFields(); document.getElementById('unitFormTitle').textContent = 'Tambah Unit'; document.getElementById('unitSubmitBtn').textContent = 'Simpan unit';
       setFormModal('addUnitForm', true); document.getElementById('unitCode').focus();
     }
     function editUnit(code) {
-      if (!requireRole(['ADMIN'], 'Kelola Unit')) return;
+      if (!requireRole(['ADMIN', 'ADMIN_WH'], 'Kelola Unit')) return;
       const u = state.units.find(x => x.code === code); if (!u) return;
       resetUnitFormFields();
       const g = (k, v) => { document.getElementById(k).value = v ?? ''; };
@@ -3128,7 +3150,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     document.getElementById('addUnitForm').addEventListener('submit', e => {
       e.preventDefault();
-      if (!requireRole(['ADMIN'], 'Kelola Unit')) return;
+      if (!requireRole(['ADMIN', 'ADMIN_WH'], 'Kelola Unit')) return;
       const editCode = document.getElementById('unitEditCode').value;
       const ucode = document.getElementById('unitCode').value.trim().toUpperCase();
       if (!ucode) return;
@@ -3147,7 +3169,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     async function handleImportUnitsFile(event) {
       const file = event.target.files?.[0];
       if (!file) return;
-      if (!requireRole(['ADMIN'], 'Import Unit')) { event.target.value = ''; return; }
+      if (!requireRole(['ADMIN', 'ADMIN_WH'], 'Import Unit')) { event.target.value = ''; return; }
       try {
         const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
