@@ -204,7 +204,7 @@
     #tab-requests>div:first-child span,#tab-requests>div:first-child b{color:#fff!important}
     #tab-requests>div:first-child #reqInfoCounts{color:#1e3a5f!important}
     #tab-requests>div:first-child>button{background:#fff!important;color:#14274a!important}
-    .mi{display:inline-block;vertical-align:middle;flex:none} #giDiv summary{list-style:none} #giDiv summary::-webkit-details-marker{display:none}
+    .mi{display:inline-block;vertical-align:middle;flex:none} #miForms tbody{counter-reset:mi} .mi-no span::before{counter-increment:mi;content:counter(mi);font-weight:700} #giDiv summary{list-style:none} #giDiv summary::-webkit-details-marker{display:none}
     #adminToggle{justify-content:flex-start!important}#adminToggle>:last-child:not(.mi){margin-left:auto}
   </style>
   <script>
@@ -672,8 +672,7 @@
               <div class="flex flex-wrap items-center gap-2 mt-2"><b>Tanggal:</b><input type="date" id="miDay" class="bg-slate-950 border border-slate-700 rounded px-2 py-1" /><b>Isi per tangki:</b><input id="miTank" list="miTankList" onchange="miPickTank()" placeholder="Semua tangki (ketik / pilih)" class="w-56 bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /><b>Fuelman:</b><input id="miFuel" placeholder="Nama fuelman" class="w-36 bg-slate-950 border border-slate-700 rounded px-2 py-1" /><span id="miMatBox" style="display:none"><b>Material:</b> <select id="miMatTop" class="bg-slate-950 border border-slate-700 rounded px-2 py-1"></select></span><datalist id="miDivList"></datalist><datalist id="miSumberList"></datalist><datalist id="miTankList"></datalist><datalist id="miUnitList"></datalist></div>
               <div id="miTankInfo" class="mt-2"></div>
               <div class="flex gap-2 my-2">
-                <button id="miTab-IN" onclick="miShow('IN')" class="px-4 py-1.5 rounded font-bold border">⬇ IN (Terima)</button>
-                <button id="miTab-OUT" onclick="miShow('OUT')" class="px-4 py-1.5 rounded font-bold border">⬆ OUT (Ke Unit)</button>
+                <button id="miTab-OUT" onclick="miShow('OUT')" class="px-4 py-1.5 rounded font-bold border">⬍ IN / OUT</button>
                 <button id="miTab-TRANSFER" onclick="miShow('TRANSFER')" class="px-4 py-1.5 rounded font-bold border">⇄ TRANSFER (Antar Tangki)</button>
               </div>
               <div id="miHint" class="mb-2 font-semibold"></div>
@@ -2574,11 +2573,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     // ===== Input manual transaksi oleh Admin WH =====
     const MI = {
-      IN: { time: 'Jam', tank: 'Tangki Penerima', mat: 'Material', liters: 'Liter', unit: 'Sumber / Supplier', po: 'No. PO', mt: 'No. Dokumen', note: 'Note' },
-      OUT: { time: 'Jam', tank: 'Tangki', mat: 'Material', liters: 'Liter', unit: 'Unit / Alat', hm: 'HM/KM', operator: 'Operator', divisi: 'Divisi', zone: 'Lokasi', mt: 'No. MT', gi: 'No. GI', note: 'Note' },
+      // satu form untuk IN dan OUT: jenis transaksi ditentukan dari kolom liter yang diisi
+      OUT: { tank: 'Tangki', mat: 'Material', unit: 'Unit', hm: 'HM/KM', litersIn: 'IN (L)', litersOut: 'OUT (L)', time: 'Time', operator: 'Received (Operator)', divisi: 'Divisi', zone: 'Lokasi', mt: 'No. MT', gi: 'No. GI', po: 'No. PO', note: 'Note' },
       TRANSFER: { time: 'Jam', tank: 'Tangki ASAL', dest: 'Tangki TUJUAN', mat: 'Material', liters: 'Liter', via: 'Via BT (opsional)', operator: 'Penerima (Driver FT)', mt: 'No. Dokumen', note: 'Note' }
     };
-    const MI_INFO = { IN: ['#047857', 'BBM MASUK ke tangki (dari supplier). Stok bertambah.'], OUT: ['#c2410c', 'BBM KELUAR ke unit/alat. Stok berkurang dan dihitung konsumsi.'], TRANSFER: ['#4338ca', 'Pindah antar tangki. Asal berkurang, tujuan bertambah, TIDAK dihitung konsumsi.'] };
+    const MI_INFO = { IN: ['#047857', 'BBM MASUK ke tangki (dari supplier). Stok bertambah.'], OUT: ['#c2410c', 'Isi kolom IN untuk BBM masuk (Unit diisi sumber/supplier) atau OUT untuk BBM keluar ke unit, salah satu per baris.'], TRANSFER: ['#4338ca', 'Pindah antar tangki. Asal berkurang, tujuan bertambah, TIDAK dihitung konsumsi.'] };
     let miMode = 'OUT';
     const miBody = () => document.getElementById('miBody-' + miMode);
     let miTankId = '';
@@ -2619,7 +2618,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function miShow(mode) {
       miMode = mode;
       const box = document.getElementById('miForms');
-      if (!box.children.length) box.innerHTML = Object.entries(MI).map(([m, c]) => `<table id="miTbl-${m}" class="tbl text-left"><thead><tr>${Object.values(c).map(h => `<th>${h}</th>`).join('')}<th></th></tr></thead><tbody id="miBody-${m}"></tbody></table>`).join('');
+      if (!box.children.length) box.innerHTML = Object.entries(MI).map(([m, c]) => `<table id="miTbl-${m}" class="tbl text-left"><thead><tr><th>No</th>${Object.values(c).map(h => `<th>${h}</th>`).join('')}<th></th></tr></thead><tbody id="miBody-${m}"></tbody></table>`).join('');
       Object.keys(MI).forEach(m => {
         document.getElementById('miTbl-' + m).style.display = m === mode ? '' : 'none';
         const b = document.getElementById('miTab-' + m), on = m === mode;
@@ -2627,20 +2626,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       });
       const h = document.getElementById('miHint'), btn = document.getElementById('miSave');
       h.textContent = MI_INFO[mode][1] + ' Bisa paste dari Excel dengan urutan kolom yang sama.'; h.style.color = btn.style.background = MI_INFO[mode][0];
-      btn.textContent = 'Simpan ' + mode; document.getElementById('miMsg').textContent = '';
+      btn.textContent = 'Simpan ' + (mode === 'OUT' ? 'IN / OUT' : mode); document.getElementById('miMsg').textContent = '';
       if (!miBody().rows.length) miAdd(5);
       Object.keys(MI[mode]).forEach((k, col) => {
         const d = miHidden(k) ? 'none' : '';
-        document.querySelector('#miTbl-' + mode + ' thead tr').cells[col].style.display = d;
-        [...miBody().rows].forEach(r => r.cells[col].style.display = d);
+        document.querySelector('#miTbl-' + mode + ' thead tr').cells[col + 1].style.display = d;
+        [...miBody().rows].forEach(r => r.cells[col + 1].style.display = d);
       });
     }
     function miAdd(n) {
       const css = 'bg-slate-950 border border-slate-700 rounded px-1 py-1';
       const mats = [...new Set(state.tanks.flatMap(tankMats))].sort();
       const field = k => k === 'mat' ? `<select data-k="mat" class="${css}"><option value=""></option>${mats.map(m => `<option>${esc(m)}</option>`).join('')}</select>`
-        : `<input data-k="${k}" ${k === 'time' ? 'type="text" data-t24 inputmode="numeric" maxlength="5" placeholder="JJ:MM"' : k === 'via' ? 'list="miViaList" placeholder="BT..."' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' ? `list="${miMode === 'OUT' ? 'miUnitList' : 'miSumberList'}" placeholder="ketik / pilih"` : k === 'divisi' ? 'list="miDivList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-36' : 'w-28'} ${css}" />`;
-      miBody().insertAdjacentHTML('beforeend', `<tr>${Object.keys(MI[miMode]).map(k => `<td ${miHidden(k) ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}<td><button type="button" tabindex="-1" title="Hapus baris" aria-label="Hapus baris" onclick="miDel(this)" class="px-2 py-1 rounded bg-rose-600 text-white font-bold">✕</button></td></tr>`.repeat(n));
+        : `<input data-k="${k}" ${k === 'time' ? 'type="text" data-t24 inputmode="numeric" maxlength="5" placeholder="JJ:MM"' : k === 'via' ? 'list="miViaList" placeholder="BT..."' : k === 'tank' || k === 'dest' ? 'list="miTankList"' : k === 'unit' ? `list="miUnitList" placeholder="ketik / pilih"` : k === 'divisi' ? 'list="miDivList" placeholder="ketik / pilih"' : ''} class="${k === 'unit' ? 'w-32' : ['hm', 'litersIn', 'litersOut', 'time'].includes(k) ? 'w-16' : k === 'operator' ? 'w-32' : 'w-24'} ${css}" />`;
+      miBody().insertAdjacentHTML('beforeend', `<tr><td class="mi-no"><span></span></td>${Object.keys(MI[miMode]).map(k => `<td ${miHidden(k) ? 'style="display:none"' : ''}>${field(k)}</td>`).join('')}<td><button type="button" tabindex="-1" title="Hapus baris" aria-label="Hapus baris" onclick="miDel(this)" class="px-2 py-1 rounded bg-rose-600 text-white font-bold">✕</button></td></tr>`.repeat(n));
     }
     function miDel(btn) {
       const tr = btn.closest('tr');
@@ -2650,6 +2649,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     // Pindah sel dengan tombol panah pada form input dan list GI
     document.addEventListener('input', e => { if (e.target.list) e.target.dataset.typed = '1'; });
+    // Kalau kolom IN diisi, daftar saran Unit berganti ke sumber/supplier
+    document.addEventListener('input', e => {
+      if (e.target.dataset?.k !== 'litersIn') return;
+      e.target.closest('tr').querySelector('[data-k="unit"]')?.setAttribute('list', e.target.value.trim() ? 'miSumberList' : 'miUnitList');
+    });
     document.addEventListener('focusout', e => { if (e.target.dataset) delete e.target.dataset.typed; });
     document.addEventListener('keydown', e => {
       const el = e.target;
@@ -2937,10 +2941,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         if (r.time) r.time = norm24(r.time);
         if (!Object.keys(MI[mode]).some(k => r[k])) return;
         if (miTankId) { r.tank = miTankId; r.mat = document.getElementById('miMatTop').value; }
+        let both = false;
+        if (mode === 'OUT') {
+          both = !!(r.litersIn && r.litersOut);
+          r.type = r.litersIn ? 'IN' : 'OUT'; r.liters = r.litersIn || r.litersOut;
+        }
         const date = miDate(document.getElementById('miDay').value), liters = miNum(r.liters), mat = r.mat.toUpperCase();
         const tank = state.tanks.find(t => t.id === r.tank.toUpperCase()), dest = state.tanks.find(t => t.id === r.dest.toUpperCase());
         const bad = [];
         if (r.divisi && divList.length) { const d = divMatch(r.divisi); d ? r.divisi = d : bad.push('divisi (tidak ada di DB Divisi)'); }
+        if (both) bad.push('IN dan OUT (isi salah satu saja)');
         if (!date) bad.push('tanggal');
         if (r.time && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(r.time)) bad.push('jam');
         if (!tank) bad.push('tangki');
@@ -2982,7 +2992,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           if (d > 0 && t.capacity && tankStock(t) + d > t.capacity) warn.push(`${t.id}: melebihi kapasitas`);
         });
         msg.textContent = '';
-        if (!confirm(`Simpan ${items.length} baris ${mode} tanggal ${new Date(items[0].date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${miTankId ? ` · ${miTankId} · ${items[0].mat}` : ''}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
+        if (!confirm(`Simpan ${items.length} baris ${mode === 'OUT' ? 'IN/OUT' : mode} tanggal ${new Date(items[0].date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${miTankId ? ` · ${miTankId} · ${items[0].mat}` : ''}?${warn.length ? '\n\nPERINGATAN:\n' + warn.slice(0, 12).join('\n') : ''}`)) return;
         rows.forEach(tx => state.transactions.unshift(tx));
         Object.values(net).forEach(({ t, mat, d }) => {
           if (!ledger) return adjustMat(t, mat, d);
