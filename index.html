@@ -204,7 +204,19 @@
     #tab-requests>div:first-child span,#tab-requests>div:first-child b{color:#fff!important}
     #tab-requests>div:first-child #reqInfoCounts{color:#1e3a5f!important}
     #tab-requests>div:first-child>button{background:#fff!important;color:#14274a!important}
-    .mi{display:inline-block;vertical-align:middle;flex:none} #miForms td.mi-sel{background:#dbeafe!important} #miForms td.mi-sel>[data-k]{background:#eff6ff!important;border-color:#2563eb!important} #miForms tbody{counter-reset:mi} .mi-no span::before{counter-increment:mi;content:counter(mi);font-weight:700} #giDiv summary{list-style:none} #giDiv summary::-webkit-details-marker{display:none}
+    .mi{display:inline-block;vertical-align:middle;flex:none}
+    #stockDlg{width:min(94vw,30rem);max-height:88vh} #stockList{max-height:60vh;overflow:auto;padding-right:4px}
+    #skTabs{display:flex;gap:6px;overflow-x:auto} #skTabs button{white-space:nowrap;padding:6px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600}
+    #skTabs button[aria-pressed=true]{background:linear-gradient(135deg,#14274a,#2f6690);color:#fff;border-color:#14274a}
+    .sk-group,.sk-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .sk-group{margin-top:10px;font-size:13px;color:#14274a} .sk-group span{font-size:11px;color:#64748b}
+    .sk-tank{border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:6px;background:#fff;color:#0f172a}
+    .sk-id{font-family:ui-monospace,monospace;color:#1e3a5f;font-size:12px}
+    .sk-bar{height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden;margin:4px 0}
+    .sk-bar i{display:block;height:100%;width:var(--w);border-radius:99px;animation:sk-grow .7s ease-out} @keyframes sk-grow{from{width:0}}
+    @media (prefers-reduced-motion:reduce){.sk-bar i{animation:none}}
+    .sk-sub{font-size:11px;color:#64748b} .sk-warn{font-size:11px;color:#b45309;margin-top:2px}
+    .sk-mats{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px} .sk-mats span{padding:1px 6px;border-radius:6px;background:#f1f5f9;font-size:10px} .sk-mats span.neg{background:#fee2e2;color:#b91c1c} #miForms td.mi-sel{background:#dbeafe!important} #miForms td.mi-sel>[data-k]{background:#eff6ff!important;border-color:#2563eb!important} #miForms tbody{counter-reset:mi} .mi-no span::before{counter-increment:mi;content:counter(mi);font-weight:700} #giDiv summary{list-style:none} #giDiv summary::-webkit-details-marker{display:none}
     #adminToggle{justify-content:flex-start!important}#adminToggle>:last-child:not(.mi){margin-left:auto}
   </style>
   <script>
@@ -332,9 +344,11 @@
         <div class="flex items-center gap-1.5 shrink-0">
           <select id="accountSwitcher" onchange="switchAccount(this.value)" class="bg-slate-900 border border-slate-700 text-slate-100 text-[11px] rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-sky-500"></select>
           <button onclick="openStock()" class="px-2 py-1 rounded-md bg-emerald-700 text-white text-[11px]">⛽ Cek Stock</button>
-          <dialog id="stockDlg" class="bg-slate-900 text-slate-200 border border-slate-700 rounded-xl p-4 w-80 text-xs">
-            <div class="flex justify-between items-center mb-2"><b class="text-sm">Stock per tangki</b><button onclick="this.closest('dialog').close()">✕</button></div>
-            <div id="stockList" class="max-h-80 overflow-auto"></div></dialog>
+          <dialog id="stockDlg" class="bg-slate-900 text-slate-200 border border-slate-700 rounded-xl p-3 text-xs">
+            <div class="flex justify-between items-center mb-2"><b class="text-sm">⛽ Stock per tangki</b><button type="button" aria-label="Tutup" class="px-2 py-1" onclick="this.closest('dialog').close()">✕</button></div>
+            <div id="skTabs"></div>
+            <div class="flex gap-1.5 my-2"><input id="skFind" type="search" placeholder="Cari tangki" oninput="skDraw()" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1" /><select aria-label="Urutkan" onchange="skSort=this.value;skDraw()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1"><option value="name">Urut nama</option><option value="low">Paling kosong</option></select></div>
+            <div id="stockList"></div></dialog>
           <button id="btnPass" onclick="openPass()" class="px-2 py-1 rounded-md bg-slate-800 border border-slate-700 text-[11px] hover:bg-slate-700">Ganti password</button>
           <dialog id="passDlg" class="bg-slate-900 text-slate-200 border border-slate-700 rounded-xl p-4 w-72 text-xs">
             <div class="font-bold text-sm mb-2">Ganti password</div><div id="passMsg" class="mb-2 text-amber-300"></div>
@@ -4941,15 +4955,54 @@ function renderAll() {
       document.getElementById('vsSum').textContent = `Diminta ${n(req)} L · Disetujui ${n(app)} L · Realisasi ${n(real)} L${app ? ` (${Math.round(real / app * 100)}%)` : ''}`;
       document.getElementById('vsBody').innerHTML = rows.slice(0, 300).map(x => `<tr><td>${esc(x.r.date)}</td><td class="font-mono">${esc(x.r.id)}</td><td>${esc(x.r.division)}</td><td class="font-mono text-sky-300">${esc(x.l.unitCode)}</td><td class="text-right">${n(x.d)}</td><td class="text-right">${n(x.a)}</td><td class="text-right">${n(x.f)}</td><td class="text-right">${n(Math.max(x.a - x.f, 0))}</td></tr>`).join('') || '<tr><td colspan="8">Tidak ada request di periode ini</td></tr>';
     }
+    // ===== Cek Stock: grup, % kapasitas, bar =====
+    const SK_CAT = [['primer', 'Primer'], ['sekunder', 'Sekunder'], ['mobile_ft', 'Fuel Truck'], ['trailer', 'Trailer (BT)'], ['lain', 'Lainnya']];
+    let skRows = [], skNote = '', skCat = 'all', skSort = 'name';
+    const skL = v => Math.round(v).toLocaleString('id-ID');
+    const skColor = p => p > 100 ? '#7c3aed' : p < 20 ? '#dc2626' : p < 50 ? '#d97706' : '#059669';
+    const skBar = p => `<div class="sk-bar"><i style="--w:${Math.max(0, Math.min(100, p))}%;background:${skColor(p)}"></i></div>`;
+    function skTanks() {
+      const map = new Map(state.tanks.map(t => [t.id, { id: t.id, cat: isTrailer(t) ? 'trailer' : t.category, cap: Number(t.capacity) || 0, mats: {} }]));
+      skRows.forEach(x => {
+        if (!map.has(x.tank)) map.set(x.tank, { id: x.tank, cat: 'lain', cap: 0, mats: {} });
+        const m = map.get(x.tank).mats; m[x.material] = (m[x.material] || 0) + Number(x.qty);
+      });
+      return [...map.values()].map(t => {
+        if (!SK_CAT.some(c => c[0] === t.cat)) t.cat = 'lain';
+        t.qty = Object.values(t.mats).reduce((a, v) => a + v, 0);
+        t.pct = t.cap ? t.qty / t.cap * 100 : null;
+        t.minus = Object.values(t.mats).some(v => Math.round(v) < 0);
+        return t;
+      });
+    }
+    function skDraw() {
+      const el = document.getElementById('stockList'), q = document.getElementById('skFind').value.trim().toUpperCase();
+      const all = skTanks();
+      document.getElementById('skTabs').innerHTML = [['all', 'Semua'], ...SK_CAT.filter(c => all.some(t => t.cat === c[0]))].map(([k, l]) => `<button type="button" data-cat="${k}" aria-pressed="${skCat === k}" onclick="skCat=this.dataset.cat;skDraw()">${l}</button>`).join('');
+      const html = SK_CAT.filter(([k]) => skCat === 'all' || skCat === k).map(([k, label]) => {
+        const items = all.filter(t => t.cat === k && (!q || t.id.toUpperCase().includes(q)));
+        if (!items.length) return '';
+        items.sort((a, b) => skSort === 'name' ? a.id.localeCompare(b.id, 'id', { numeric: true }) : (a.pct ?? 999) - (b.pct ?? 999));
+        const withCap = items.filter(t => t.cap), cap = withCap.reduce((a, t) => a + t.cap, 0), stock = withCap.reduce((a, t) => a + Math.max(0, t.qty), 0), p = cap ? stock / cap * 100 : null;
+        return `<section><div class="sk-group"><div><b>${label}</b> <span>${items.length} tangki</span></div><b>${p === null ? '-' : Math.round(p) + '%'}</b></div>
+          ${p === null ? '' : skBar(p) + `<div class="sk-sub">${skL(stock)} L dari ${skL(cap)} L</div>`}
+          ${items.map(t => `<div class="sk-tank"><div class="sk-row"><b class="sk-id">${esc(t.id)}</b><b style="color:${t.qty < 0 ? '#dc2626' : t.pct === null ? '#334155' : skColor(t.pct)}">${t.pct === null ? skL(t.qty) + ' L' : Math.round(t.pct) + '%'}</b></div>
+            ${t.pct === null ? '<div class="sk-sub">Kapasitas belum diisi</div>' : skBar(t.pct) + `<div class="sk-sub">${skL(t.qty)} L dari ${skL(t.cap)} L</div>`}
+            <div class="sk-mats">${Object.entries(t.mats).filter(([, v]) => Math.round(v) !== 0).map(([m, v]) => `<span class="${v < 0 ? 'neg' : ''}">${esc(m)} ${skL(v)}</span>`).join('')}</div>
+            ${t.minus ? '<div class="sk-warn">⚠ Ada saldo minus, cek input IN / TRANSFER</div>' : ''}</div>`).join('')}</section>`;
+      }).join('');
+      el.innerHTML = (skNote ? `<div class="sk-warn">${skNote}</div>` : '') + (html || '<div class="sk-sub">Tangki tidak ditemukan.</div>');
+    }
     async function openStock() {
       const el = document.getElementById('stockList'); el.textContent = 'Memuat…';
+      document.getElementById('skFind').value = ''; document.getElementById('skTabs').innerHTML = '';
       document.getElementById('stockDlg').showModal();
-      let rows = state.tanks.flatMap(t => tankMats(t).map(m => ({ tank: t.id, material: m, qty: matStock(t, m) }))), note = '';
+      skRows = state.tanks.flatMap(t => tankMats(t).map(m => ({ tank: t.id, material: m, qty: matStock(t, m) }))); skNote = '';
       if (CLOUD && sb) {
         const { data, error } = await sb.rpc('fms_dash_stock');
-        if (error) note = 'Gagal memuat dari server, angka di HP ini mungkin belum terbaru.'; else rows = data;
+        if (error) skNote = 'Gagal memuat dari server, angka di HP ini mungkin belum terbaru.'; else skRows = data || [];
       }
-      el.innerHTML = (note ? `<div class="text-amber-300 mb-1">${note}</div>` : '') + rows.filter(x => Number(x.qty) !== 0).sort((a, b) => String(a.tank).localeCompare(String(b.tank))).map(x => `<div class="flex justify-between border-b border-slate-800 py-1"><span><b class="font-mono text-sky-300">${esc(x.tank)}</b> · ${esc(x.material)}</span><b class="font-mono ${x.qty < 0 ? 'text-rose-300' : 'text-emerald-400'}">${Math.round(x.qty).toLocaleString('id-ID')} L</b></div>`).join('');
+      skDraw();
     }
     // Paddock Agri → Block LC
     let padMap = null;
