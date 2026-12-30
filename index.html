@@ -5405,6 +5405,22 @@ document.addEventListener('change', ev => {
   const p = PAD_DB[pad.value.trim().toUpperCase()];
   padZone(tr, p ? [p[0]] : [...e.zones]);
 });
+// Kalau paddock punya beberapa blok, tampilkan sebagai tombol pilihan
+const padPick = onPaddock;
+onPaddock = el => {
+  padPick(el);
+  const tr = el.closest('tr'), lc = tr.querySelector('.line-lc'), lcs = PAD_DB[el.value]?.[1].split(',').filter(Boolean) || [];
+  let box = tr.querySelector('.lc-chips');
+  if (!box) { box = document.createElement('div'); box.className = 'lc-chips'; box.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;max-width:240px;max-height:110px;overflow-y:auto'; lc.parentElement.append(box); }
+  box.replaceChildren(...(lcs.length > 1 ? lcs : []).map(v => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = v;
+    b.className = 'px-2 py-1 rounded-md border border-slate-700 text-[11px]';
+    const mark = () => [...box.children].forEach(x => x.style.cssText = x.textContent === lc.value ? 'background:#1e3a5f;color:#fff' : '');
+    b.onclick = () => { lc.value = v; lc.dispatchEvent(new Event('change', { bubbles: true })); mark(); };
+    if (v === lc.value) b.style.cssText = 'background:#1e3a5f;color:#fff';
+    return b;
+  }));
+};
 // Dropdown disaring sesuai isian pasangannya
 document.addEventListener('focusin', ev => {
   const el = ev.target; if (!el.matches?.('.line-lc, .line-paddock')) return;
