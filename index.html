@@ -256,6 +256,22 @@
     });
   });
   </script>
+  <style>
+  @media (max-width: 640px) {
+    #fmOutList .fm-card { flex-direction: column; align-items: stretch; }
+    #fmOutList .fm-actions > button { flex: 1; min-height: 44px; }
+  }
+  @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+    #fmOutList .fm-in { animation: fmIn .32s ease-out both; animation-delay: calc(var(--i) * 45ms); }
+    button { transition: transform .12s ease; }
+    button:active { transform: scale(.95); }
+    [id$="Modal"]:not(.hidden) { animation: fmFade .18s ease-out; }
+    [id$="Modal"]:not(.hidden) > * { animation: fmUp .28s cubic-bezier(.2,.8,.2,1); }
+  }
+  @keyframes fmIn { from { opacity: 0; transform: translateX(24px); } }
+  @keyframes fmFade { from { opacity: 0; } }
+  @keyframes fmUp { from { transform: translateY(48px); } }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased text-xs">
   <div id="toastContainer" class="fixed top-12 right-3 z-[70] flex flex-col gap-1.5 max-w-xs w-full pointer-events-none"></div>
@@ -343,7 +359,7 @@
 
         <div class="flex items-center gap-1.5 shrink-0">
           <select id="accountSwitcher" onchange="switchAccount(this.value)" class="bg-slate-900 border border-slate-700 text-slate-100 text-[11px] rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-sky-500"></select>
-          <button onclick="openStock()" class="px-2 py-1 rounded-md bg-emerald-700 text-white text-[11px]">⛽ Cek Stock</button>
+          <button id="btnStock" onclick="openStock()" class="px-2 py-1 rounded-md bg-emerald-700 text-white text-[11px]">⛽ Cek Stock</button>
           <dialog id="stockDlg" class="bg-slate-900 text-slate-200 border border-slate-700 rounded-xl p-3 text-xs">
             <div class="flex justify-between items-center mb-2"><b class="text-sm">⛽ Stock per tangki</b><button type="button" aria-label="Tutup" class="px-2 py-1" onclick="this.closest('dialog').close()">✕</button></div>
             <div id="skTabs"></div>
@@ -1425,6 +1441,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       sel.innerHTML = state.accounts.map(a => `<option value="${esc(a.id)}" ${a.id === acc.id ? 'selected' : ''}>${esc(a.name)} (${a.role})</option>`).join('');
       document.getElementById('hdrAccountName').textContent = acc.name;
       document.getElementById('hdrRoleBadge').textContent = acc.role;
+      document.getElementById('btnStock').classList.toggle('hidden', acc.role === 'FUELMAN');
       document.getElementById('hdrDivision').textContent = acc.division;
       document.getElementById('hdrManager').textContent = acc.manager;
       document.getElementById('hdrJobdesc').textContent = acc.jobdesc || '-';
@@ -3327,6 +3344,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       fmPending = null; fmActiveSes = state.sessions[0].id; fmScanMode = false; saveState(); renderAll(); showToast('Pre-ops selesai. Pengisian dibuka.', 'success');
     });
 
+    const fmSeen = new Set();
     function renderOps(ses) {
       const tank = state.tanks.find(t => t.id === ses.tankId); if (!tank) return;
       const matLine = '<div class="text-slate-400 mt-0.5">' + tankMats(tank).map(m => `${esc(m)}: <b class="text-emerald-400">${matStock(tank, m).toLocaleString('id-ID')} L</b>`).join(' · ') + '</div>';
@@ -3344,8 +3362,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('fmOutHint').textContent = tank.category === 'mobile_ft' ? 'Hanya unit yang sudah masuk rute FT ini' : tank.category === 'primer' ? 'Hanya unit Station yang sudah approval dan Yonyou' : 'Tangki sekunder tidak melayani request unit';
       document.getElementById('fmOutList').innerHTML = items.filter(i => { if (!(remainOf(i.l) > 0)) return false; const norm = v => String(v || '').toLowerCase().replace(/[\s-]/g, ''), q = norm(document.getElementById('fmSearch').value), u = state.units.find(x => x.code === i.l.unitCode); return !q || [i.l.unitCode, u && u.name, i.l.operator, i.l.blockLc, i.l.paddock].some(v => norm(v).includes(q)); }).map(({ r, l, idx }, n) => {
         const rem = remainOf(l), u = state.units.find(x => x.code === l.unitCode);
-        return `<div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-[11px] ${rem === 0 ? 'opacity-60' : ''}"><div class="min-w-0"><b class="font-mono text-white">${n + 1}. ${esc(l.unitCode)}</b> <span class="text-slate-400">${esc(u ? u.name : '')}</span><div class="text-slate-400">${esc(r.time)} · ${esc(l.location)} · LC ${esc(l.blockLc || '-')} / ${esc(l.paddock || '-')} · Op ${esc(l.operator || '-')} · Yonyou ${esc(l.yonyouDoc || r.yonyouDoc || '-')}</div></div>${rem > 0 ? `<button data-rid="${esc(r.id)}" data-idx="${idx}" onclick="openExecModal(this.dataset.rid,+this.dataset.idx)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold whitespace-nowrap">Isi ${rem} L</button> <button data-rid="${esc(r.id)}" data-idx="${idx}" onclick="rejectFill(this.dataset.rid,+this.dataset.idx)" class="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-semibold">Tolak</button>` : '<span class="text-emerald-400 font-semibold">Selesai</span>'}</div>`;
+        return `<div data-key="${esc(r.id)}-${idx}" style="--i:${Math.min(n, 8)}" class="fm-card${fmSeen.has(r.id + '-' + idx) ? '' : ' fm-in'} p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-[11px] ${rem === 0 ? 'opacity-60' : ''}"><div class="min-w-0"><b class="font-mono text-white">${n + 1}. ${esc(l.unitCode)}</b> <span class="text-slate-400">${esc(u ? u.name : '')}</span><div class="flex flex-wrap gap-1 my-1"><span class="px-2 py-0.5 rounded-md border border-slate-700 text-sky-300">Divisi <b>${esc(r.division || '-')}</b></span><span class="px-2 py-0.5 rounded-md border border-slate-700 text-amber-300">Blok <b>${esc(l.blockLc || '-')}</b></span><span class="px-2 py-0.5 rounded-md border border-slate-700 text-slate-400">Paddock <b>${esc(l.paddock || '-')}</b></span></div><div class="text-slate-400">${esc(r.time)} · ${esc(l.location)} · Op ${esc(l.operator || '-')} · Yonyou ${esc(l.yonyouDoc || r.yonyouDoc || '-')}</div></div><div class="fm-actions flex gap-1.5 shrink-0">${rem > 0 ? `<button data-rid="${esc(r.id)}" data-idx="${idx}" onclick="openExecModal(this.dataset.rid,+this.dataset.idx)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold whitespace-nowrap">Isi ${rem} L</button> <button data-rid="${esc(r.id)}" data-idx="${idx}" onclick="rejectFill(this.dataset.rid,+this.dataset.idx)" class="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-semibold">Tolak</button>` : '<span class="text-emerald-400 font-semibold">Selesai</span>'}</div></div>`;
       }).join('') || `<div class="text-slate-500 text-[11px]">${open && document.getElementById('fmSearch').value ? 'Unit tidak ditemukan.' : tank.category === 'mobile_ft' ? 'Belum ada rute untuk FT ini pada tanggal tersebut. Hubungi Warehouse.' : 'Tidak ada unit yang perlu diisi.'}</div>`;
+      // Animasi masuk hanya sekali per unit, tidak berulang saat data di-refresh
+      setTimeout(() => document.querySelectorAll('#fmOutList .fm-card').forEach(c => fmSeen.add(c.dataset.key)), 700);
       document.getElementById('fmOutList').insertAdjacentHTML('beforeend', state.requests.filter(r => r.date === date).flatMap(r => r.lines.filter(l => l.fillReject && l.fillReject.tankId === tank.id).map(l => `<div class="p-2 rounded-lg border border-rose-800 text-[11px] text-rose-300">✕ ${esc(l.unitCode)} ditolak (${esc(r.id)}): ${esc(l.fillReject.reason)}</div>`)).join(''));
       { const tm = document.getElementById('topupMat'), keep = tm.value; tm.innerHTML = tankMats(tank).map(m => `<option value="${esc(m)}">${esc(m)} (${matStock(tank, m).toLocaleString('id-ID')} L)</option>`).join(''); if (tankMats(tank).includes(keep)) tm.value = keep; }
       const ins = state.transactions.filter(t => t.type === 'TOPUP' && t.tankId === tank.id && t.sessionId === ses.id);
