@@ -2195,7 +2195,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const isTrailer = t => t.category === 'trailer' || /^BT\d/i.test(t.id);
     const isMobileFT = t => t.category === 'mobile_ft' && !isTrailer(t);
     const approvedOf = l => l.approvalStatus === 'REJECTED' ? 0 : (Number(l.approvedLiters ?? l.liters) || 0);
-    const remainOf = l => l.fillReject ? 0 : Math.max(0, approvedOf(l) - (Number(l.filledLiters) || 0));
+    const remainOf = l => l.fillReject || l.autoClosed ? 0 : Math.max(0, approvedOf(l) - (Number(l.filledLiters) || 0));
     function pickTank(mode, location) {
       if (mode === 'Station') return '';
       const fts = state.tanks.filter(isMobileFT);
@@ -3668,7 +3668,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (!mat || (mat === 'Pertamax') !== isPx(r)) return fail(`Material tidak sesuai dengan request ${isPx(r) ? 'Pertamax' : 'Solar'}.`);
       if (liters > matStock(tank, mat) + 0.001) return fail(`Diblokir: stok ${mat} di tangki ${tank.id} hanya ${matStock(tank, mat)} L.`);
       const tx = { ts: Date.now(), tx_ref: `${r.id}-${l.unitCode}-${Date.now().toString().slice(-4)}`, date: getTodayISO(), reqDate: r.date, reqId: r.id, tankId: tank.id, material: mat, shift: ses.shift, type: 'ISSUE', unit: l.unitCode, zone: l.location, blockLc: l.blockLc, hmKm: meter.value, ...(meter.reset ? { meterReset: true } : {}), ...(meter.failed ? { meterError: true } : {}), ...(meter.failed || meter.reset || meter.jump ? { note: `${meter.type}: ${meterNote} (sebelumnya ${meter.prev})` } : {}), litersIn: 0, litersOut: liters, yonyouDoc: l.yonyouDoc || r.yonyouDoc, sessionId: ses.id, fuelman: ses.fuelmanName };
-      const item = { reqId: r.id, idx, mat, liters, tx };
+      const sisa = Math.round((rem - liters) * 100) / 100;
+      if (sisa > 0 && !confirm(`Diisi ${liters} L dari ${rem} L. Sisa ${sisa} L akan ditutup otomatis. Lanjutkan?`)) return;
+      const item = { reqId: r.id, idx, mat, liters, tx, close: sisa > 0 ? sisa : 0 };
       if (offline() && !outboxSet([...outbox(), item])) return fail('Penyimpanan HP penuh. Catat di kertas.');
       applyFill(item);
       saveState(); closeExecModal(); renderAll(); showToast(`Pengisian ${liters} L ke ${l.unitCode} tercatat`, 'success');
@@ -4657,7 +4659,8 @@ function renderAll() {
     const outboxSet = v => { const ok = lsSet('fms_outbox', v); fieldBar(); return ok; };
     function offline() { return !navigator.onLine || !!lsGet('fms_field', false); }
     const fieldUser = () => { const a = getActiveAccount(); return !!a && OPERATOR_ROLES.includes(a.role); };
-    function applyFill({ reqId, idx, mat, liters, tx }) {
+    function applyFill({ reqId, idx, mat, liters, tx, close }) {
+      if (close) { const L = state.requests.find(x => x.id === reqId)?.lines[idx]; if (L) { L.autoClosed = true; L.closedLiters = close; } }
       const tank = state.tanks.find(t => t.id === tx.tankId), r = state.requests.find(x => x.id === reqId), l = r?.lines[idx];
       if (!tank || !l || l.unitCode !== tx.unit) return false;
       adjustMat(tank, mat, -liters);
@@ -4741,7 +4744,7 @@ function renderAll() {
         const tank = state.tanks.find(x => x.id === t.tankId);
         if (tank) adjustMat(tank, t.material, (Number(t.litersOut) || 0) - (Number(t.litersIn) || 0));
         const r = state.requests.find(x => x.id === t.reqId), l = r && t.type === 'ISSUE' && r.lines.find(x => x.unitCode === t.unit && Number(x.filledLiters) > 0);
-        if (l) l.filledLiters = Math.max(0, Number(l.filledLiters) - Number(t.litersOut));
+        if (l) { l.filledLiters = Math.max(0, Number(l.filledLiters) - Number(t.litersOut)); delete l.autoClosed; delete l.closedLiters; }
         saveState();
       }
       renderAll(); showToast('Transaksi dihapus', 'success');
@@ -5092,5 +5095,121 @@ function renderAll() {
       } catch (e) { cloudError(e); }
     }
   </script>
+<script>
+// ===== Transfer primer, konfirmasi penerimaan, No. GR, edit divisi, jumlah blok sel =====
+const tfNum = v => Number(String(v ?? '').replace(',', '.'));
+const tfTank = id => state.tanks.find(t => t.id === id);
+const tfFind = ref => state.transactions.find(t => t.tx_ref === ref);
+const tfPendIn = (id, skip) => state.transactions.filter(t => t.tfPending && t.destId === id && t.tx_ref !== skip).reduce((a, t) => a + Number(t.litersOut), 0);
+function tfCheck(src, dst, mat, liters, old, ref) {
+  if (!(liters > 0)) return 'Liter tidak valid';
+  if (liters > matStock(src, mat) + old + 0.001) return 'Melebihi stok tangki asal';
+  if (dst.capacity > 0 && (Number(dst.stock) || 0) + tfPendIn(dst.id, ref) + liters > dst.capacity + 0.001) return 'Melebihi kapasitas tangki tujuan';
+  return '';
+}
+function tfSend() {
+  const ses = currentSession(), src = ses && tfTank(ses.tankId), v = id => document.getElementById(id).value.trim();
+  const dst = tfTank(v('tfDest')), mat = v('tfMat'), liters = tfNum(v('tfLit'));
+  if (!isFuelman() || !src || !dst) return showToast('Pilih tangki tujuan', 'warn');
+  const err = tfCheck(src, dst, mat, liters, 0); if (err) return showToast(err, 'error');
+  adjustMat(src, mat, -liters);
+  state.transactions.unshift({ ts: Date.now(), tx_ref: `TF-${Date.now()}-A`, date: getTodayISO(), time: new Date().toTimeString().slice(0, 5), tankId: src.id, destId: dst.id, material: mat, shift: ses.shift, type: 'TRANSFER', unit: `TRANSFER ${dst.id}`, zone: src.zone, blockLc: '-', hmKm: 0, litersIn: 0, litersOut: liters, operator: v('tfRcv'), note: v('tfNote'), sessionId: ses.id, fuelman: ses.fuelmanName, tfPending: true });
+  document.activeElement.blur(); saveState(); renderAll(); showToast('Transfer terkirim, menunggu konfirmasi penerima', 'success');
+}
+function tfConfirm(ref, btn) {
+  const t = tfFind(ref), dst = t && tfTank(t.destId), got = tfNum(btn.parentElement.querySelector('input').value);
+  if (!t || !t.tfPending || !dst) return;
+  if (!(got > 0)) return showToast('Isi liter aktual yang diterima', 'warn');
+  if (dst.capacity > 0 && (Number(dst.stock) || 0) + got > dst.capacity + 0.001) return showToast('Melebihi kapasitas tangki', 'error');
+  if (!confirm(`Terima ${got} L (dikirim ${t.litersOut} L)?`)) return;
+  const ses = currentSession();
+  t.tfPending = false; t.recvLiters = got;
+  adjustMat(dst, t.material, got);
+  state.transactions.unshift({ ...t, ts: Date.now(), tx_ref: ref.replace(/-A$/, '-B'), date: getTodayISO(), time: new Date().toTimeString().slice(0, 5), tankId: dst.id, unit: `TRANSFER ${t.tankId}`, litersIn: got, litersOut: 0, sessionId: ses?.id, fuelman: ses?.fuelmanName || getActiveAccount().name, note: got !== Number(t.litersOut) ? `Selisih ${(got - t.litersOut).toFixed(2)} L. ${t.note || ''}` : t.note });
+  document.activeElement.blur(); saveState(); renderAll(); showToast(`Diterima ${got} L`, 'success');
+}
+// Data tidak dihapus permanen: ditandai batal (liter 0) supaya jejaknya tetap ada
+function tfChange(ref, del) {
+  const t = tfFind(ref), b = tfFind(ref.replace(/-A$/, '-B')); if (!t || (!t.tfPending && !isAdminAcc())) return;
+  const src = tfTank(t.tankId), dst = tfTank(t.destId), old = Number(t.litersOut);
+  if (del) {
+    if (!confirm(`Hapus transfer ${old} L ke ${t.destId}?`)) return;
+    adjustMat(src, t.material, old); if (b) adjustMat(dst, b.material, -b.litersIn);
+    [t, b].filter(Boolean).forEach(x => Object.assign(x, { litersIn: 0, litersOut: 0, tfPending: false, void: true, note: `BATAL oleh ${getActiveAccount().name}` }));
+  } else {
+    const n = prompt('Liter transfer yang benar:', old); if (n === null) return;
+    const liters = tfNum(n), err = tfCheck(src, dst, t.material, liters, old, ref); if (err) return showToast(err, 'error');
+    adjustMat(src, t.material, old - liters); t.litersOut = liters;
+  }
+  saveState(); renderAll();
+}
+function tfPanel(ses) {
+  const anchor = document.getElementById('fmOutList'); if (!anchor) return;
+  let box = document.getElementById('tfBox');
+  if (!box) { box = document.createElement('div'); box.id = 'tfBox'; (anchor.closest('details') || anchor).before(box); }
+  if (box.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;
+  const tank = ses && tfTank(ses.tankId); if (!tank) { box.innerHTML = ''; return; }
+  const c = 'bg-slate-950 border border-slate-700 rounded-lg px-2 py-2', btn = 'px-3 py-2 rounded-lg font-semibold text-white';
+  const incoming = state.transactions.filter(t => t.tfPending && t.destId === tank.id);
+  const sent = state.transactions.filter(t => t.type === 'TRANSFER' && t.destId && !t.void && t.tankId === tank.id && /-A$/.test(t.tx_ref) && (t.tfPending || t.sessionId === ses.id));
+  let h = incoming.map(t => `<div class="p-2.5 mb-2 rounded-lg border border-amber-500/40 text-[11px]"><b>Transfer masuk dari ${esc(t.tankId)}</b>: ${esc(t.litersOut)} L ${esc(t.material)}<div class="flex gap-2 mt-2 items-center"><span>Aktual (L)</span><input type="number" step="0.01" value="${esc(t.litersOut)}" class="${c} w-28" /><button type="button" class="${btn} bg-emerald-600" data-r="${esc(t.tx_ref)}" onclick="tfConfirm(this.dataset.r, this)">Konfirmasi</button></div></div>`).join('');
+  if (/primer/i.test(tank.category)) {
+    const dests = state.tanks.filter(t => t.id !== tank.id && tankMats(t).some(m => tankMats(tank).includes(m)));
+    h += `<div class="p-2.5 mb-2 rounded-lg border border-slate-700 text-[11px]"><b>⇄ Transfer dari ${esc(tank.id)}</b><div class="grid grid-cols-2 gap-2 mt-2"><select id="tfDest" class="${c}"><option value="">Tangki tujuan</option>${dests.map(t => `<option>${esc(t.id)}</option>`).join('')}</select><select id="tfMat" class="${c}">${tankMats(tank).map(m => `<option>${esc(m)}</option>`).join('')}</select><input id="tfLit" type="number" step="0.01" placeholder="Liter" class="${c}" /><input id="tfRcv" placeholder="Penerima" class="${c}" /><input id="tfNote" placeholder="Catatan" class="${c} col-span-2" /><button type="button" onclick="tfSend()" class="${btn} bg-sky-700 col-span-2">Kirim Transfer</button></div>${sent.map(t => `<div class="flex justify-between items-center gap-2 mt-2"><span>${esc(t.destId)} · ${esc(t.litersOut)} L · ${t.tfPending ? 'Menunggu' : 'Diterima ' + esc(t.recvLiters) + ' L'}</span>${t.tfPending || isAdminAcc() ? `<span class="flex gap-1">${t.tfPending ? `<button type="button" class="${btn} bg-slate-700" data-r="${esc(t.tx_ref)}" onclick="tfChange(this.dataset.r)">Edit</button>` : ''}<button type="button" class="${btn} bg-rose-700" data-r="${esc(t.tx_ref)}" onclick="tfChange(this.dataset.r, true)">Hapus</button></span>` : ''}</div>`).join('')}</div>`;
+  }
+  box.innerHTML = h;
+}
+const tfOps = renderOps; renderOps = function (ses) { tfOps.apply(this, arguments); tfPanel(ses); };
+
+function setTx(ref, key, val) {
+  if (!requireRole(['ADMIN_WH'], 'Edit transaksi')) return;
+  const t = tfFind(ref); if (!t) return;
+  t[key] = val.trim().toUpperCase(); saveState(); document.activeElement.blur(); renderAll(); showToast('Tersimpan', 'success');
+}
+const tfGi = renderGi; renderGi = function () {
+  tfGi.apply(this, arguments);
+  const body = document.getElementById('giBody'); if (!body || body.contains(document.activeElement)) return;
+  const can = hasRole('ADMIN_WH'), cls = 'bg-slate-950 border border-slate-700 rounded px-1 py-1';
+  const col = [...body.closest('table').querySelectorAll('thead th')].findIndex(h => /divisi/i.test(h.textContent));
+  if (can && col >= 0) body.querySelectorAll('[data-sel]').forEach(box => {
+    const t = tfFind(box.dataset.sel), td = box.closest('tr').cells[col], cur = giDivisi(t);
+    td.innerHTML = `<select class="${cls}">${[...new Set(['', cur, ...divList])].map(d => `<option ${d === cur ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>`;
+    td.firstChild.onchange = e => { if (e.target.value) setTx(t.tx_ref, 'division', e.target.value); };
+  });
+  let gr = document.getElementById('grBox');
+  if (!gr) { gr = document.createElement('details'); gr.id = 'grBox'; gr.className = 'panel rounded-xl p-3 mb-3 text-[11px]'; document.getElementById('tab-gi').prepend(gr); }
+  const from = document.getElementById('giFrom').value, to = document.getElementById('giTo').value;
+  const list = state.transactions.filter(t => Number(t.litersIn) > 0 && t.type !== 'TRANSFER' && t.date >= from && t.date <= to).slice(0, 200);
+  gr.innerHTML = `<summary class="cursor-pointer font-bold">Penerimaan: Nomor GR (${list.length})</summary><div class="overflow-x-auto"><table class="tbl w-full text-left mt-2"><tr><th>Tanggal</th><th>Tangki</th><th>Sumber</th><th>Liter</th><th>No. GR</th></tr>${list.map(t => `<tr><td>${esc(t.date)}</td><td>${esc(t.tankId)}</td><td>${esc(t.unit)}</td><td>${esc(t.litersIn)}</td><td><input class="${cls}" value="${esc(t.grNo || '')}" data-r="${esc(t.tx_ref)}" ${can ? '' : 'disabled'} onchange="setTx(this.dataset.r, 'grNo', this.value)" /></td></tr>`).join('')}</table></div>`;
+};
+
+// Blok sel Qty IN/OUT/Liter di input manual (drag mouse atau Shift+klik) → jumlah
+(() => {
+  let start = null, down = false;
+  const cell = e => {
+    const td = e.target.closest?.('[id^="miTbl-"] td'); if (!td) return null;
+    const head = td.closest('table').querySelectorAll('thead th')[td.cellIndex];
+    return head && /^(IN \(L\)|OUT \(L\)|Liter)$/i.test(head.textContent.trim()) ? td : null;
+  };
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:none;position:fixed;right:16px;bottom:90px;z-index:60;background:#0f172a;color:#fff;padding:8px 14px;border-radius:10px;font:600 13px sans-serif';
+  document.body.append(bar);
+  const clear = () => { document.querySelectorAll('.mi-sel').forEach(x => x.classList.remove('mi-sel')); bar.style.display = 'none'; };
+  const select = end => {
+    clear(); const table = start.closest('table'); if (end.closest('table') !== table) return;
+    const rows = [...table.rows], [r1, r2] = [start.parentElement.rowIndex, end.parentElement.rowIndex].sort((a, b) => a - b), [c1, c2] = [start.cellIndex, end.cellIndex].sort((a, b) => a - b);
+    let sum = 0, n = 0;
+    rows.slice(r1, r2 + 1).forEach(r => [...r.cells].slice(c1, c2 + 1).forEach(td => {
+      if (!cell({ target: td })) return;
+      td.classList.add('mi-sel'); const v = tfNum(td.querySelector('input') ? td.querySelector('input').value : td.textContent); if (v) { sum += v; n++; }
+    }));
+    if (n) { bar.textContent = `Jumlah: ${sum.toLocaleString('id-ID')} L · ${n} sel`; bar.style.display = 'block'; }
+  };
+  document.addEventListener('mousedown', e => { const td = cell(e); if (!td) return clear(); if (!(e.shiftKey && start)) start = td; else e.preventDefault(); down = true; select(td); });
+  document.addEventListener('mouseover', e => { const td = down && cell(e); if (td && td !== start) { getSelection().removeAllRanges(); document.activeElement.blur(); select(td); } });
+  document.addEventListener('mouseup', () => down = false);
+})();
+</script>
+<style>.mi-sel, .mi-sel input { background: #1d4ed8 !important; color: #fff !important; }</style>
 </body>
 </html>
