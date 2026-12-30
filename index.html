@@ -5194,9 +5194,28 @@ function fmGo(tab) {
   if (!currentSession()) return showToast('Pilih tangki dan selesaikan pre-ops dulu', 'warn');
   fmMenu(); window.scrollTo(0, 0);
 }
+// Menu fuelman di sidebar (PC, dan drawer "Lainnya" di HP)
+function fmSide() {
+  const side = document.querySelector('#sidebar nav'); if (!side) return;
+  const show = !!getActiveAccount() && isFuelman() && !isAdminAcc(), wait = Number(document.getElementById('fmNav')?.dataset.wait) || 0;
+  const sig = show ? `${fmTab}|${wait}` : '';
+  let box = document.getElementById('fmSide');
+  if ((box?.dataset.sig || '') === sig) return; // cegah loop dengan MutationObserver sidebar
+  if (!box) { box = document.createElement('div'); box.id = 'fmSide'; side.prepend(box); }
+  box.dataset.sig = sig;
+  const base = [...(side.querySelector('.nav-item')?.classList || [])].filter(c => !['nav-item', 'nav-active', 'hidden'].includes(c)).join(' ');
+  box.replaceChildren(...(show ? [['out', '⛽ Pengisian'], ['tf', '⇄ Transfer'], ['in', '📥 Penerimaan'], ['his', '🕘 Riwayat']] : []).map(([k, label]) => {
+    const x = document.createElement('button'); x.type = 'button';
+    x.className = `${base} w-full text-left${fmTab === k ? ' nav-active' : ''}`;
+    x.textContent = label + (k === 'tf' && wait ? ` (${wait})` : '');
+    x.onclick = () => { fmGo(k); if (innerWidth < 1024) toggleSidebar(false); };
+    return x;
+  }));
+}
 const tfBottom = bottomNav;
 bottomNav = function () {
   tfBottom();
+  fmSide();
   const bar = document.getElementById('bottomNav');
   if (!bar || bar.hidden || !isFuelman() || isAdminAcc()) return;
   const wrap = bar.firstElementChild, more = wrap.lastElementChild;
@@ -5259,7 +5278,7 @@ const tfGi = renderGi; renderGi = function () {
   document.addEventListener('mouseup', () => down = false);
 })();
 </script>
-<style>@media (max-width: 1023px) { #fmNav { display: none !important; } }
+<style>#fmNav { display: none !important; }
 html body table.tbl td.mi-sel, html body table.tbl td.mi-sel input { background: #bfdbfe !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }</style>
 </body>
 </html>
