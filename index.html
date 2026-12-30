@@ -1739,7 +1739,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           state.requests[idx] = {
             ...state.requests[idx],
             id: savedDocId,
-            date, time, phone, fuelType,
+            date, time, phone, fuelType, urgentReason: window.urgentReason || '',
             requestorId: acc.id, requestorName: acc.name, division: acc.division, manager: acc.manager,
             status: isSubmit ? 'PENDING_APPROVAL' : 'DRAFT',
             lines
@@ -1749,7 +1749,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         savedDocId = isSubmit ? await nextDocNo(date) : `DRAFT-${Date.now().toString().slice(-5)}`;
         state.requests.unshift({
           id: savedDocId,
-          date, time, phone, fuelType,
+          date, time, phone, fuelType, urgentReason: window.urgentReason || '',
           requestorId: acc.id, requestorName: acc.name, division: acc.division, manager: acc.manager,
           status: isSubmit ? 'PENDING_APPROVAL' : 'DRAFT',
           yonyouDoc: '', createdAt: new Date().toISOString(),
@@ -1846,7 +1846,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
             <td class="py-2 px-2 text-amber-300">${esc(r.manager)}</td>
             <td class="py-2 px-2 whitespace-nowrap">${summary}</td>
             <td class="py-2 px-2 text-right font-mono font-bold text-emerald-400">${total} L</td>
-            <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] ${badge[r.status] || ''}">${esc(r.status)}</span></td>
+            <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full border text-[10px] ${badge[r.status] || ''}">${esc(reqStatusText(r))}</span></td>
             <td class="py-2 px-2 text-right whitespace-nowrap space-x-1">
               ${!isLocked && canRequest ? `<button onclick="openNewRequestModal('${esc(r.id)}')" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px]">Edit</button>` : (isLocked ? `<span class="px-2 py-1 rounded bg-slate-800/80 text-slate-500 text-[10px]">🔒 Terkunci</span>` : '')}
               ${isAdminAcc() && r.status !== 'DRAFT' ? `<button onclick="deleteRequest('${esc(r.id)}')" class="px-2 py-1 rounded bg-rose-800 text-white text-[10px]">Hapus</button>` : ''}
@@ -5310,5 +5310,51 @@ const tfGi = renderGi; renderGi = function () {
 </script>
 <style>#fmNav { display: none !important; }
 html body table.tbl td.mi-sel, html body table.tbl td.mi-sel input { background: #bfdbfe !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }</style>
+<script>
+// ===== Request H-1, close otomatis, wajib B50 =====
+const REQ_CUTOFF_HOUR = 16; // batas jam request untuk besok
+const needB50 = l => {
+  const u = state.units.find(x => x.code === l.unitCode) || {};
+  return /harvest|light ?vehic|\bLV\b/i.test(`${u.category || ''} ${u.name || ''}`) || /(^|[-\s])LV([-\s\d]|$)/i.test(l.unitCode || '');
+};
+const hasB50 = t => tankMats(t).includes('B50') && matStock(t, 'B50') > 0;
+function reqStatusText(r) {
+  const open = (r.lines || []).filter(l => approvedOf(l) > 0 && remainOf(l) > 0);
+  let text = r.status;
+  if (r.status !== 'DRAFT' && r.status !== 'REJECTED' && r.date < getTodayISO() && open.length)
+    text = (r.lines.some(l => Number(l.filledLiters) > 0) ? 'CLOSE OTOMATIS: SEBAGIAN' : 'CLOSE OTOMATIS: TIDAK DIISI');
+  else if (!isPx(r) && r.date >= getTodayISO() && open.some(needB50) && !state.tanks.some(hasB50)) text += ' ⚠ STOK B50 KOSONG';
+  return r.urgentReason ? `${text} · DARURAT: ${r.urgentReason}` : text;
+}
+const h1Save = saveRequestInner;
+saveRequestInner = async function (actionType) {
+  window.urgentReason = '';
+  const date = document.getElementById('modalReqDate').value, today = getTodayISO();
+  const late = date <= today || (date === addDays(today, 1) && new Date().getHours() >= REQ_CUTOFF_HOUR);
+  if (actionType === 'SUBMIT' && late) {
+    const why = (prompt(`Request untuk hari ini, atau untuk besok setelah jam ${REQ_CUTOFF_HOUR}.00, hanya untuk darurat. Tulis alasannya:`) || '').trim();
+    if (!why) return showToast('Alasan darurat wajib diisi', 'warn');
+    window.urgentReason = why;
+  }
+  return h1Save.apply(this, arguments);
+};
+const h1Open = openNewRequestModal;
+openNewRequestModal = function (existingId) {
+  const out = h1Open.apply(this, arguments);
+  if (!existingId) { document.getElementById('modalReqDate').value = addDays(getTodayISO(), 1); validateBackDate(); }
+  return out;
+};
+const b50Eligible = lineEligible;
+lineEligible = function (r, l, idx, tank) {
+  return b50Eligible.apply(this, arguments) && (isPx(r) || !needB50(l) || hasB50(tank));
+};
+const b50Exec = openExecModal;
+openExecModal = function (rid, idx) {
+  const out = b50Exec.apply(this, arguments);
+  const r = state.requests.find(x => x.id === rid), l = r && r.lines[idx];
+  if (l && !isPx(r) && needB50(l)) document.getElementById('execMat').innerHTML = '<option value="B50" selected>B50 (wajib)</option>';
+  return out;
+};
+</script>
 </body>
 </html>
