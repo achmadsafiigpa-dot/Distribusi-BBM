@@ -5195,18 +5195,27 @@ function fmGo(tab) {
   fmMenu(); window.scrollTo(0, 0);
 }
 // Menu fuelman di sidebar (PC, dan drawer "Lainnya" di HP)
+let fmOpen = true;
 function fmSide() {
-  const side = document.querySelector('#sidebar nav'); if (!side) return;
-  const show = !!getActiveAccount() && isFuelman() && !isAdminAcc(), wait = Number(document.getElementById('fmNav')?.dataset.wait) || 0;
-  const sig = show ? `${fmTab}|${wait}` : '';
+  const side = document.querySelector('#sidebar nav'), ops = document.getElementById('fmOps'); if (!side || !ops) return;
+  const key = ops.closest('.tab-panel').id.replace('tab-', ''), parent = side.querySelector(`.nav-item[data-tab="${key}"]`); if (!parent) return;
+  const show = !!getActiveAccount() && !parent.classList.contains('hidden'), wait = Number(document.getElementById('fmNav')?.dataset.wait) || 0;
+  let arrow = parent.querySelector('.fm-arrow');
+  if (!arrow) {
+    arrow = document.createElement('span'); arrow.className = 'fm-arrow'; arrow.style.marginLeft = 'auto'; arrow.style.paddingLeft = '8px'; parent.append(arrow);
+    parent.addEventListener('click', () => { fmOpen = !fmOpen; fmSide(); });
+  }
+  const mark = fmOpen ? '▾' : '▸'; if (arrow.textContent !== mark) arrow.textContent = mark;
+  const sig = `${show}|${fmOpen}|${fmTab}|${wait}`;
   let box = document.getElementById('fmSide');
-  if ((box?.dataset.sig || '') === sig) return; // cegah loop dengan MutationObserver sidebar
-  if (!box) { box = document.createElement('div'); box.id = 'fmSide'; side.prepend(box); }
+  if (box?.dataset.sig === sig) return; // cegah loop dengan MutationObserver sidebar
+  if (!box) { box = document.createElement('div'); box.id = 'fmSide'; box.style.paddingLeft = '22px'; parent.after(box); }
   box.dataset.sig = sig;
-  const base = [...(side.querySelector('.nav-item')?.classList || [])].filter(c => !['nav-item', 'nav-active', 'hidden'].includes(c)).join(' ');
-  box.replaceChildren(...(show ? [['out', '⛽ Pengisian'], ['tf', '⇄ Transfer'], ['in', '📥 Penerimaan'], ['his', '🕘 Riwayat']] : []).map(([k, label]) => {
+  const base = [...parent.classList].filter(c => !['nav-item', 'nav-active', 'hidden'].includes(c)).join(' ');
+  box.replaceChildren(...(show && fmOpen ? [['out', '⛽ Pengisian'], ['tf', '⇄ Transfer'], ['in', '📥 Penerimaan'], ['his', '🕘 Riwayat']] : []).map(([k, label]) => {
     const x = document.createElement('button'); x.type = 'button';
-    x.className = `${base} w-full text-left${fmTab === k ? ' nav-active' : ''}`;
+    x.className = `${base} w-full text-left`;
+    if (fmTab === k) { x.style.fontWeight = '700'; x.style.background = '#eaf0f7'; }
     x.textContent = label + (k === 'tf' && wait ? ` (${wait})` : '');
     x.onclick = () => { fmGo(k); if (innerWidth < 1024) toggleSidebar(false); };
     return x;
