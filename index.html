@@ -5312,7 +5312,7 @@ const tfGi = renderGi; renderGi = function () {
 html body table.tbl td.mi-sel, html body table.tbl td.mi-sel input { background: #bfdbfe !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }</style>
 <script>
 // ===== Request H-1, close otomatis, wajib B50 =====
-const REQ_CUTOFF_HOUR = 16; // batas jam request untuk besok
+const REQ_CUTOFF_HOUR = 23; // batas jam request untuk besok
 const needB50 = l => {
   const u = state.units.find(x => x.code === l.unitCode) || {};
   return /harvest|light ?vehic|\bLV\b/i.test(`${u.category || ''} ${u.name || ''}`) || /(^|[-\s])LV([-\s\d]|$)/i.test(l.unitCode || '');
