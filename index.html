@@ -5415,5 +5415,51 @@ document.addEventListener('focusin', ev => {
 });
 fillPadLists();
 </script>
+<script>
+// ===== Rute & FT: submenu Atur Rute / Daftar Permintaan =====
+let whView = 'route', whOpen = true;
+const WH_MENU = [['route', '🗺️', 'Atur Rute'], ['list', '📋', 'Daftar Permintaan']];
+function whApply() {
+  const list = document.getElementById('whReqInfo')?.closest('.panel'); if (!list) return;
+  [...document.getElementById('tab-dispatch').children].forEach(el => el.classList.toggle('hidden', (el === list) !== (whView === 'list')));
+}
+function whGo(view) { whView = view; showTab('dispatch'); whApply(); whSide(); bottomNav(); window.scrollTo(0, 0); }
+function whSide() {
+  const parent = document.querySelector('#sidebar nav .nav-item[data-tab="dispatch"]'); if (!parent) return;
+  let arrow = parent.querySelector('.wh-arrow');
+  if (!arrow) {
+    arrow = document.createElement('span'); arrow.className = 'wh-arrow'; arrow.style.cssText = 'margin-left:auto;padding-left:8px'; parent.append(arrow);
+    parent.addEventListener('click', () => { whOpen = !whOpen; whSide(); });
+  }
+  const mark = whOpen ? '▾' : '▸'; if (arrow.textContent !== mark) arrow.textContent = mark;
+  const show = whOpen && !parent.classList.contains('hidden'), sig = `${show}|${whView}`;
+  let box = document.getElementById('whSideBox');
+  if (box?.dataset.sig === sig) return; // cegah loop dengan MutationObserver sidebar
+  if (!box) { box = document.createElement('div'); box.id = 'whSideBox'; box.style.paddingLeft = '22px'; parent.after(box); }
+  box.dataset.sig = sig;
+  const base = [...parent.classList].filter(c => !['nav-item', 'nav-active', 'hidden'].includes(c)).join(' ');
+  box.replaceChildren(...(show ? WH_MENU : []).map(([k, icon, label]) => {
+    const x = document.createElement('button'); x.type = 'button'; x.className = `${base} w-full text-left`;
+    if (whView === k) { x.style.fontWeight = '700'; x.style.background = '#eaf0f7'; }
+    x.textContent = `${icon} ${label}`;
+    x.onclick = () => { whGo(k); if (innerWidth < 1024) toggleSidebar(false); };
+    return x;
+  }));
+}
+const whBottom = bottomNav;
+bottomNav = function () {
+  whBottom(); whSide(); whApply();
+  const bar = document.getElementById('bottomNav'), tab = document.getElementById('tab-dispatch');
+  if (!bar || bar.hidden || !tab || tab.classList.contains('hidden')) return;
+  const wrap = bar.firstElementChild, more = wrap.lastElementChild;
+  wrap.replaceChildren(...WH_MENU.map(([k, icon, label]) => {
+    const x = document.createElement('button'); x.type = 'button';
+    x.style.cssText = 'flex:1 1 0;min-width:0;padding:7px 2px 6px;font-weight:700;font-size:10px;border-top:3px solid ' + (whView === k ? '#1e3a5f;color:#1e3a5f;background:#eaf0f7' : 'transparent;color:#6b6b6b');
+    x.innerHTML = `<div style="height:24px;font-size:18px">${icon}</div>${label}`;
+    x.onclick = () => whGo(k); return x;
+  }), more);
+};
+setTimeout(bottomNav, 0);
+</script>
 </body>
 </html>
