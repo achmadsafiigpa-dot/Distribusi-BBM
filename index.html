@@ -3227,8 +3227,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function fmSwitchTo(id) { fmActiveSes = id; fmScanMode = false; fmPending = null; renderFuelman(); const s = state.sessions.find(x => x.id === id); if (s) showToast('Pindah ke tangki ' + s.tankId, 'info'); }
     function fmStartSwitch() { fmScanMode = true; fmPending = null; renderFuelman(); }
     function fmBackToOps() { fmScanMode = false; fmPending = null; renderFuelman(); }
+    // Admin boleh memilih tanggal pengisian untuk tes, akun lain selalu hari ini
+    function fmFillDate() { return (isAdminAcc() && document.getElementById('fmDate')?.value) || getTodayISO(); }
     function lineEligible(r, l, idx, tank) {
-      if (r.status !== 'YONYOU_LINKED' || approvedOf(l) <= 0 || r.date !== getTodayISO()) return false;
+      if (r.status !== 'YONYOU_LINKED' || approvedOf(l) <= 0 || r.date !== fmFillDate()) return false;
       if (tank.category === 'mobile_ft') return l.mode === 'Mobile' && scheduledKeys(r.date).get(lineKey(r.id, idx)) === tank.id;
       if (tank.category === 'primer') return l.mode === 'Station' && tankMats(tank).some(m => (m === 'Pertamax') === isPx(r));
       return false;
@@ -3350,8 +3352,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       const matLine = '<div class="text-slate-400 mt-0.5">' + tankMats(tank).map(m => `${esc(m)}: <b class="text-emerald-400">${matStock(tank, m).toLocaleString('id-ID')} L</b>`).join(' · ') + '</div>';
       const others = mySessions().filter(s => s.id !== ses.id);
       const today = getTodayISO(), dEl = document.getElementById('fmDate');
-      dEl.value = today; dEl.readOnly = true; fmDateSet = ses.id;
-      const date = today;
+      if (!isAdminAcc() || !dEl.value) dEl.value = today; dEl.readOnly = !isAdminAcc(); fmDateSet = ses.id;
+      const date = fmFillDate();
       document.getElementById('fmOpsHead').innerHTML = `<div><div class="text-sm font-bold text-white"><span class="font-mono text-sky-300">${esc(tank.id)}</span> ${esc(tank.name || '')}</div><div class="text-slate-400">${esc(ses.shift)} · mulai ${esc(new Date(ses.startedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }))} · stok <b class="text-emerald-400">${Number(tank.stock || 0).toLocaleString('id-ID')} L</b>${ses.issues.length ? ` · <span class="text-amber-300">${ses.issues.length} temuan pre-ops</span>` : ''}</div>${matLine}</div><div class="flex flex-wrap items-center gap-1.5">${others.map(s => `<button type="button" data-sid="${esc(s.id)}" onclick="fmSwitchTo(this.dataset.sid)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 font-mono">↔ ${esc(s.tankId)}</button>`).join('')}<button type="button" onclick="fmStartSwitch()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold">🔄 Ganti tangki</button><button type="button" onclick="openCloseShift()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">Tutup shift</button></div>`;
       const items = [];
       state.requests.filter(r => r.date === date).forEach(r => r.lines.forEach((l, idx) => { if (lineEligible(r, l, idx, tank)) items.push({ r, l, idx }); }));
