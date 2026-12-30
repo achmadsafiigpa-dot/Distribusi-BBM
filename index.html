@@ -5157,7 +5157,24 @@ function tfPanel(ses) {
     const dests = state.tanks.filter(t => t.id !== tank.id && tankMats(t).some(m => tankMats(tank).includes(m)));
     h += `<div class="p-2.5 mb-2 rounded-lg border border-slate-700 text-[11px]"><b>⇄ Transfer dari ${esc(tank.id)}</b><div class="grid grid-cols-2 gap-2 mt-2"><select id="tfDest" class="${c}"><option value="">Tangki tujuan</option>${dests.map(t => `<option>${esc(t.id)}</option>`).join('')}</select><select id="tfMat" class="${c}">${tankMats(tank).map(m => `<option>${esc(m)}</option>`).join('')}</select><input id="tfLit" type="number" step="0.01" placeholder="Liter" class="${c}" /><input id="tfRcv" placeholder="Penerima" class="${c}" /><input id="tfNote" placeholder="Catatan" class="${c} col-span-2" /><button type="button" onclick="tfSend()" class="${btn} bg-sky-700 col-span-2">Kirim Transfer</button></div>${sent.map(t => `<div class="flex justify-between items-center gap-2 mt-2"><span>${esc(t.destId)} · ${esc(t.litersOut)} L · ${t.tfPending ? 'Menunggu' : 'Diterima ' + esc(t.recvLiters) + ' L'}</span>${t.tfPending || isAdminAcc() ? `<span class="flex gap-1">${t.tfPending ? `<button type="button" class="${btn} bg-slate-700" data-r="${esc(t.tx_ref)}" onclick="tfChange(this.dataset.r)">Edit</button>` : ''}<button type="button" class="${btn} bg-rose-700" data-r="${esc(t.tx_ref)}" onclick="tfChange(this.dataset.r, true)">Hapus</button></span>` : ''}</div>`).join('')}</div>`;
   }
-  box.innerHTML = h;
+  box.innerHTML = h || '<div class="panel rounded-xl p-3 text-[11px] text-slate-400">Belum ada transfer masuk.</div>';
+  fmMenu(incoming.length);
+}
+let fmTab = 'out';
+function fmMenu(waiting) {
+  const out = document.getElementById('fmOutBox'), box = document.getElementById('tfBox'), inn = document.getElementById('fmInBox');
+  if (!out || !box || !inn) return;
+  let nav = document.getElementById('fmNav');
+  if (!nav) {
+    nav = document.createElement('div'); nav.id = 'fmNav'; nav.className = 'grid grid-cols-3 gap-2 text-xs'; box.before(nav);
+    nav.onclick = e => { const b = e.target.closest('button'); if (!b) return; fmTab = b.dataset.t; fmMenu(); };
+  }
+  if (waiting !== undefined) nav.dataset.wait = waiting;
+  const n = Number(nav.dataset.wait);
+  nav.innerHTML = [['out', '⛽ Pengisian'], ['tf', '⇄ Transfer'], ['in', '📥 Penerimaan']].map(([k, l]) => `<button type="button" data-t="${k}" class="py-3 rounded-lg border font-semibold ${fmTab === k ? 'bg-sky-700 border-sky-500 text-white' : 'border-slate-700'}">${l}${k === 'tf' && n ? ` (${n})` : ''}</button>`).join('');
+  out.classList.toggle('hidden', fmTab !== 'out'); box.classList.toggle('hidden', fmTab !== 'tf'); inn.classList.toggle('hidden', fmTab !== 'in');
+  if (fmTab === 'out') out.open = true;
+  if (fmTab === 'in') inn.open = true;
 }
 const tfOps = renderOps; renderOps = function (ses) { tfOps.apply(this, arguments); tfPanel(ses); };
 
