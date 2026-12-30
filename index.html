@@ -2235,13 +2235,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (dateSchedules(date).length && !confirm('Rute tanggal ini sudah ada. Susun ulang dari awal? Urutan manual akan hilang.')) return;
       const planned = {}, groups = {};
       fts.forEach(t => { planned[t.id] = 0; groups[t.id] = []; });
-      cands.forEach(c => {
+      // Unit wajib B50 disusun lebih dulu supaya kebagian stok B50
+      const mustB50 = c => !isPx(c.r) && needB50(c.l), plannedB50 = {}, noB50 = [];
+      cands.sort((a, b) => mustB50(b) - mustB50(a)).forEach(c => {
         const need = remainOf(c.l);
         const serves = t => (t.areas || []).includes(c.l.location) || t.zone === c.l.location;
         const prefer = state.tanks.find(t => t.id === c.l.assignedTank && isMobileFT(t));
         const home = fts.find(serves) || prefer || fts[0];
-        const order = [home, ...fts.filter(t => t !== home && serves(t)), ...fts.filter(t => t !== home && !serves(t))];
-        const pick = order.find(t => planned[t.id] + need <= Number(tankStock(t) || 0)) || home;
+        let order = [home, ...fts.filter(t => t !== home && serves(t)), ...fts.filter(t => t !== home && !serves(t))];
+        if (mustB50(c)) {
+          order = order.filter(t => hasB50(t) && (plannedB50[t.id] || 0) + need <= matStock(t, 'B50'));
+          if (!order.length) { noB50.push(c.l.unitCode); delete c.l.assignedTank; return; }
+        }
+        const pick = order.find(t => planned[t.id] + need <= Number(tankStock(t) || 0)) || (mustB50(c) ? order[0] : home);
+        if (mustB50(c)) plannedB50[pick.id] = (plannedB50[pick.id] || 0) + need;
         planned[pick.id] += need;
         groups[pick.id].push(c);
         c.l.assignedTank = pick.id;
@@ -2250,7 +2257,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       fts.forEach(t => { if (groups[t.id].length) state.schedules.push({ date, ftId: t.id, stops: groups[t.id].map(c => c.key) }); });
       const over = fts.filter(t => planned[t.id] > Number(tankStock(t) || 0)).map(t => t.id);
       saveState(); renderDispatchTable();
-      showToast(`${cands.length} unit disusun ke ${state.schedules.filter(x => x.date === date).length} FT` + (over.length ? ` — stok kurang: ${over.join(', ')}` : ''), over.length ? 'warn' : 'success');
+      if (noB50.length) alert(`Belum dijadwalkan, tidak ada FT dengan stok B50 yang cukup: ${noB50.join(', ')}`);
+      showToast(`${cands.length - noB50.length} unit disusun ke ${state.schedules.filter(x => x.date === date).length} FT` + (over.length ? ` — stok kurang: ${over.join(', ')}` : ''), over.length ? 'warn' : 'success');
     }
     function moveStop(ftId, i, dir) {
       if (!requireRole(['WAREHOUSE'], 'Ubah Urutan Rute')) return;
@@ -2261,6 +2269,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     function assignStop(key, ftId) {
       if (!requireRole(['WAREHOUSE'], 'Ubah Rute FT')) return;
+      const cand = findCand(routeDate, key), ft = state.tanks.find(t => t.id === ftId);
+      if (ft && cand && !isPx(cand.r) && needB50(cand.l) && !hasB50(ft)) { showToast(`${cand.l.unitCode} wajib B50, ${ftId} tidak punya stok B50`, 'error'); return renderDispatchTable(); }
       dateSchedules(routeDate).forEach(sc => { sc.stops = sc.stops.filter(k => k !== key); });
       if (ftId) {
         scheduleFor(routeDate, ftId, true).stops.push(key);
