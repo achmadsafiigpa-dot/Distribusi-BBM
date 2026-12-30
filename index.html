@@ -5243,6 +5243,20 @@ function setTx(ref, key, val) {
   const t = tfFind(ref); if (!t) return;
   t[key] = val.trim().toUpperCase(); saveState(); document.activeElement.blur(); renderAll(); showToast('Tersimpan', 'success');
 }
+// Ganti material: stok material lama dikembalikan, material baru dipotong/ditambah
+function setMat(ref, mat) {
+  if (!requireRole(['ADMIN_WH'], 'Edit material')) return;
+  const t = tfFind(ref); if (!t) return;
+  const old = txMat(t), pair = /^TF-.*-A$|-A$/.test(ref) && t.type === 'TRANSFER' ? [t, tfFind(ref.replace(/-A$/, '-B'))].filter(Boolean) : [t];
+  document.activeElement.blur();
+  if (!confirm(`Ubah material ${t.unit} (${t.litersOut} L) dari ${old} ke ${mat}? Stok tangki ikut disesuaikan.`)) return renderGi();
+  pair.forEach(x => {
+    const tank = tfTank(x.tankId), net = (Number(x.litersIn) || 0) - (Number(x.litersOut) || 0);
+    if (tank && x.type !== 'IMPORT') { adjustMat(tank, old, -net); adjustMat(tank, mat, net); }
+    x.material = mat;
+  });
+  saveState(); renderAll(); showToast(`Material diubah ke ${mat}`, 'success');
+}
 const tfGi = renderGi; renderGi = function () {
   tfGi.apply(this, arguments);
   const body = document.getElementById('giBody'); if (!body || body.contains(document.activeElement)) return;
@@ -5252,6 +5266,13 @@ const tfGi = renderGi; renderGi = function () {
     const t = tfFind(box.dataset.sel), td = box.closest('tr').cells[col], cur = giDivisi(t);
     td.innerHTML = `<select class="${cls}">${[...new Set(['', cur, ...divList])].map(d => `<option ${d === cur ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>`;
     td.firstChild.onchange = e => { if (e.target.value) setTx(t.tx_ref, 'division', e.target.value); };
+  });
+  const mcol = [...body.closest('table').querySelectorAll('thead th')].findIndex(h => /^\s*material/i.test(h.textContent));
+  const mats = [...new Set(state.tanks.flatMap(x => tankMats(x)))].filter(Boolean);
+  if (can && mcol >= 0) body.querySelectorAll('[data-sel]').forEach(box => {
+    const t = tfFind(box.dataset.sel), td = box.closest('tr').cells[mcol], cur = txMat(t);
+    td.innerHTML = `<select class="${cls}">${[...new Set([cur, ...mats])].map(m => `<option ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`;
+    td.firstChild.onchange = e => setMat(t.tx_ref, e.target.value);
   });
   let gr = document.getElementById('grBox');
   if (!gr) { gr = document.createElement('details'); gr.id = 'grBox'; gr.className = 'panel rounded-xl p-3 mb-3 text-[11px]'; document.getElementById('tab-gi').prepend(gr); }
